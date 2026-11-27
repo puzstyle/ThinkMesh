@@ -1,0 +1,124 @@
+ThinkMesh Phase 0A | local Ubuntu development host | KST | sanitized, no model calls
+
+[2026-11-27T04:10:23+09:00] $ python3 --version
+Python 3.10.12
+exit=0 expected=0
+
+[2026-11-27T04:10:23+09:00] $ git --version
+git version 2.34.1
+exit=0 expected=0
+
+[2026-11-27T04:10:23+09:00] $ git rev-parse --show-toplevel
+/home/puzzle/work/repo/ThinkMesh
+exit=0 expected=0
+
+[2026-11-27T04:10:23+09:00] $ id -un
+puzzle
+exit=0 expected=0
+
+[2026-11-27T04:10:23+09:00] $ id orch
+id: `orch': 이 사용자는 없습니다
+exit=1 expected=1
+
+[2026-11-27T04:10:23+09:00] $ codex --version
+codex-cli 0.172.0
+WARNING: proceeding, even though we could not create PATH aliases: Read-only file system (os error 30)
+exit=0 expected=0
+
+[2026-11-27T04:10:23+09:00] $ claude --version
+2.1.331 (Claude Code)
+exit=0 expected=0
+
+[2026-11-27T04:10:23+09:00] $ python3 -c 'from importlib.metadata import version; print(version('"'"'jsonschema'"'"'))'
+3.2.0
+exit=0 expected=0
+
+[2026-11-27T04:10:23+09:00] $ python3 -m unittest discover -s tests/phase0a -v
+test_auth_quota_and_rate_errors (test_check.Phase0A) ... ok
+test_exit_zero_errors (test_check.Phase0A) ... ok
+test_partial_and_missing_evidence (test_check.Phase0A) ... ok
+test_partial_codex_stream (test_check.Phase0A) ... ok
+test_pre_registered_schema_thresholds (test_check.Phase0A) ... ok
+test_reader_limits_and_timeout_status (test_check.Phase0A) ... ok
+test_reused_session_and_leaked_marker (test_check.Phase0A) ... ok
+test_twenty_fresh_attempts_per_provider (test_check.Phase0A) ... ok
+test_unapproved_target_command_exits_before_login (test_check.Phase0A) ... ok
+test_unobserved_session_is_inconclusive (test_check.Phase0A) ... ok
+test_wrong_claude_envelope (test_check.Phase0A) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 2.279s
+
+OK
+exit=0 expected=0
+
+[2026-11-27T04:10:25+09:00] $ python3 tools/phase0a/anonymous-status.py
+codex PASS (exit=1, explicit_logged_out=True)
+claude PASS (exit=1, explicit_logged_out=True)
+exit=0 expected=0
+
+[2026-11-27T04:10:26+09:00] $ bash -n tools/phase0a/capture-one.sh
+exit=0 expected=0
+
+[2026-11-27T04:10:26+09:00] $ bash tools/phase0a/capture-one.sh --help
+Usage: THINKMESH_APPROVED_CALLS=N bash capture-one.sh {codex|claude} {schema|retention} TRIAL
+exit=0 expected=0
+
+[2026-11-27T04:10:26+09:00] $ python3 -m compileall -q tools/phase0a tests/phase0a
+exit=0 expected=0
+
+[2026-11-27T04:10:26+09:00] $ python3 -c 'import json; from jsonschema import Draft7Validator; Draft7Validator.check_schema(json.load(open('"'"'tools/phase0a/claim.schema.json'"'"')))'
+exit=0 expected=0
+
+[2026-11-27T04:10:26+09:00] $ cmp ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md docs/design/ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md
+exit=0 expected=0
+
+[2026-11-27T04:10:26+09:00] $ sha256sum ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md docs/design/ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md
+fe260fd7a502716f7dc77502acf6a75cba0e81614e4183245a03f8fb88e07145  ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md
+fe260fd7a502716f7dc77502acf6a75cba0e81614e4183245a03f8fb88e07145  docs/design/ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md
+exit=0 expected=0
+
+[2026-11-27T04:10:26+09:00] $ git check-ignore -- .env .codex/auth.json .claude/.credentials.json .aws/credentials db/local.db-wal runs/local/last.json attachments/local.bin data/user.csv raw/cli.txt .venv/bin/python phase0a-private/01/stdout
+.env
+.codex/auth.json
+.claude/.credentials.json
+.aws/credentials
+db/local.db-wal
+runs/local/last.json
+attachments/local.bin
+data/user.csv
+raw/cli.txt
+.venv/bin/python
+phase0a-private/01/stdout
+exit=0 expected=0
+
+[2026-11-27T10:56+09:00] $ id -un; id -u
+puzzle
+1000
+
+[2026-11-27T10:57+09:00] ThinkMesh provider profiles created under $HOME/.local/share/thinkmesh/providers
+codex and claude directory metadata: owner=puzzle mode=0700 for both
+
+[2026-11-27T10:57:15+09:00] Official CLI status in the indicated puzzle profiles, sanitized
+codex -c 'cli_auth_credentials_store="file"' login status (CODEX_HOME=$HOME/.local/share/thinkmesh/providers/codex): exit=1, logged_out
+claude auth status --json (CLAUDE_CONFIG_DIR=$HOME/.local/share/thinkmesh/providers/claude): exit=1, logged_out, configDirectory matched
+Model requests: 0
+
+[2026-11-27T10:58:41+09:00] $ python3 -m unittest discover -s tests/phase0a -v
+test_puzzle_uses_dedicated_profiles_for_both_clis ... ok
+Ran 12 tests in 2.429s
+OK
+exit=0
+
+[2026-11-27T12:00:48+09:00] puzzle | Claude Code 2.1.331 | claude auth status --json
+CLAUDE_CONFIG_DIR=$HOME/.local/share/thinkmesh/providers/claude
+exit=0 loggedIn=true authMethod=claude.ai configDirectory=matched
+Follow-up status check: subscriptionType=pro. Profile owner=puzzle mode=0700, credential entry regular file owner=puzzle mode=0600 (metadata only).
+Model requests: 0. P0-CL-1 budget pending.
+
+[2026-11-27T18:56:41+09:00] Local Mock capture rehearsal | Ubuntu 22.04, puzzle, Python 3.10 | no account data
+Temporary 0700 home, PATH resolved claude and codex to fixture wrappers. Each wrapper used tests/phase0a/fake_cli.py and returned synthetic auth and version information.
+Entry: bash tools/phase0a/capture-one.sh <provider> schema <trial>, synthetic budget 3. Trial order: 1, 2, 2, 4, 3. Trial 3 simulated a quota limit.
+Expected/observed for both: valid, valid, duplicate rejected (4), over budget rejected (2), QUOTA_EXCEEDED (1). Exactly three fake requests each. Private capture mode 0600, slot mode 0700.
+Offline scoring: python3 tools/phase0a/check.py <provider> <temporary-series> --mode mock. Fresh-session probe PASS, schema INCONCLUSIVE (3 of 20). Official model requests: 0.
+Regression: python3 -m unittest discover -s tests/phase0a -v, 12/12 OK. Bash syntax and master byte comparison passed.

@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer_markdown", "claim", "marker"],
+  "properties": {
+    "answer_markdown": {"type": "string"},
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claim_type", "claim_text", "source_quote"],
+      "properties": {
+        "claim_type": {"type": "string", "enum": ["FACT", "CALCULATION", "RECOMMENDATION", "ASSUMPTION", "REQUIREMENT"]},
+        "claim_text": {"type": "string"},
+        "source_quote": {"type": "string"}
+      }
+    },
+    "marker": {"type": "string"}
+  }
+}
