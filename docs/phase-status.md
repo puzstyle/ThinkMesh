@@ -1,6 +1,6 @@
 # 개발 진행 상태
 
-**2026-11-29 KST · Phase 0A 완료 · 판정 Go (Phase 0B 지시 대기)**
+**2026-11-29 KST · Phase 0A 완료(Go) · 현재 Phase 0B 진행 중**
 
 완료한 작업은 저장소/환경 조사, 마스터 보존, 공통 CLI 지침, 전체 단계·PoC·결정·위험 추적, 공식 정책 검토, 로컬 검증 도구와 테스트, 실제 호출이다. 로컬 테스트 12개 통과, 두 형식의 정상 시료 각각 20/20, 설치된 CLI의 빈 프로필 미로그인 판별 2/2를 확인했다. 실제 모델 요청은 Claude 20회(모두 VALID), Codex 21회(시범 1회 한도 오류, 새 시리즈 20회 모두 VALID)다. 두 Provider 모두 0A 기술 게이트를 통과했다(정책·구독 인증·headless·구조화 출력 20/20·새 세션 PASS). Phase 0A는 Go로 종료한다([종료 판정](poc/phase-0a.md)).
 
@@ -8,21 +8,21 @@
 
 2026-11-29 Claude는 시범 2회와 추가 승인 18회를 합쳐 20/20 VALID, 새 세션 PASS였다. Codex는 첫 시도에서 계정이 이미 사용량 한도에 도달해 있어 멈췄다. 메시지상 재개 가능 시각은 12-02 16:37 이후다. 2026-11-29 사용자는 한도가 풀린 뒤 Codex 새 시리즈 20회를 승인했고, 7일 유지 측정은 0A에서 뺐다. 사용자가 한도를 초기화했다고 알린 뒤 같은 날 00:35~00:37에 Codex 새 시리즈 20/20 VALID, 새 세션 PASS를 확인했다.
 
-**다음 작업:** Phase 0B 착수는 사용자 지시를 기다린다. 0B는 최소 ProcessRunner와 fake CLI로 취소·timeout 100회 잔존 0을 먼저 검증한다.
+**0B 진행:** 2026-11-29 사용자 지시로 착수했다. 최소 ProcessRunner(`server/thinkmesh/common/process/`)를 만들었다. 단위 테스트는 16/16이다. 가짜 CLI로 종료 100회를 두 번 돌려 잔존 0을 확인했다(실제 모델 호출 0회). 다음은 실제 CLI가 필요한 항목이고 호출 승인이 필요하다([0B 기록](poc/phase-0b.md)).
 
 **남은 사용자 결정:**
-- 0B 착수 지시
+- 0B 실제 CLI 항목의 호출 승인(도구 차단·동시 실행부터 제안)
 - P0-POL-4 계정 학습 데이터 설정 확인(0A 완료 조건은 아님)
 - Codex 한도를 어떤 방법으로 초기화했는지(유료 경로 불허 결정과의 관계 기록용)
 
-Antigravity는 비활성이며, 0B 착수에는 별도 지시가 필요하다.
+Antigravity는 비활성이다.
 
-[실행 결과와 차단 항목](poc/phase-0a.md) · [정책 근거](poc/policy.md) · [대상 명령](poc/target.md) · [전체 43개 PoC](poc/matrix.md) · [결정 로그](decisions.md) · [위험 목록](risks.md)
+[0A 실행 결과](poc/phase-0a.md) · [0B 기록](poc/phase-0b.md) · [정책 근거](poc/policy.md) · [대상 명령](poc/target.md) · [전체 43개 PoC](poc/matrix.md) · [결정 로그](decisions.md) · [위험 목록](risks.md)
 
 | Phase | 상태 | 단계 종료 기준 |
 |---|---|---|
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
-| 0B | NOT_RUN | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
+| 0B | 진행 중 (ProcessRunner 단위 16/16, 로컬 종료 100회 두 번 잔존 0) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
 | 0C | NOT_RUN | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
 | 1 | NOT_RUN | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
@@ -47,6 +47,7 @@ Antigravity는 비활성이며, 0B 착수에는 별도 지시가 필요하다.
 | 2026-11-29 00:05~00:08 KST | docs/decisions·phase-status·risks, docs/poc/matrix·phase-0a·policy·target, 새 docs/poc/pilot-2026-11-29.txt | Windows 개발 PC에서 SSH 키 인증으로 대상 `puzzle` 실행. 인증 2/2와 옵션 help를 대조한 뒤 실제 호출. Claude 2/2 VALID, 새 세션 쌍 PASS. Codex 1회 QUOTA_EXCEEDED로 중단, 2번 미실행. 기본 설정 위치 변경 없음. 문서 반영 후 회귀 12/12 통과(00:14), 마스터 사본 `cmp` 일치. |
 | 2026-11-29 00:18~00:19 KST | docs/decisions·phase-status·risks, docs/poc/matrix·phase-0a·target·pilot-2026-11-29.txt | 사용자 승인 Claude 3~20번 실행, 18/18 VALID. 시리즈 20/20 schema PASS·fresh_session_probe PASS, 세션 ID 20개 고유, 버전·모델 불변, 대화 기록·기본 위치 변경·잔존 프로세스 없음. 위 두 기록을 사용자 요청으로 `a18b77e` 커밋·push. |
 | 2026-11-29 KST | docs/decisions·phase-status·risks, docs/poc/matrix·phase-0a·target | 사용자 결정: 7일 유지 측정 제외, Codex 새 시리즈 20회 승인(한도 해제 뒤). 서버의 Codex 시범 기록을 `schema-pilot-quota-20261129`로 옮겨 보존. 모델 호출 없음. |
-| 2026-11-29 00:35~00:38 KST | docs/decisions·phase-status·risks, docs/poc/matrix·phase-0a·target·pilot-2026-11-29.txt | 사용자 한도 초기화 알림 후 Codex 새 시리즈 1~20번 실행, 20/20 VALID. schema PASS·fresh_session_probe PASS, 스레드 ID 20개 고유, 버전 불변, sessions/·rollout·잔존 프로세스 없음. Phase 0A 종료 판정 Go. 커밋 안 함. |
+| 2026-11-29 00:35~00:38 KST | docs/decisions·phase-status·risks, docs/poc/matrix·phase-0a·target·pilot-2026-11-29.txt | 사용자 한도 초기화 알림 후 Codex 새 시리즈 1~20번 실행, 20/20 VALID. schema PASS·fresh_session_probe PASS, 스레드 ID 20개 고유, 버전 불변, sessions/·rollout·잔존 프로세스 없음. Phase 0A 종료 판정 Go. 사용자 요청으로 `34deb09` 커밋·push. |
+| 2026-11-29 00:47~00:57 KST | 새 server/thinkmesh/common/process·server/tests/process·tools/phase0b, docs/poc/phase-0b.md·phase0b-runner-2026-11-29.txt, README·architecture·decisions·phase-status·risks·matrix | 사용자 지시로 0B 착수. 최소 ProcessRunner 구현(표준 라이브러리). 대상 호스트에서 단위 16/16, 개발 모드 경고 0, 종료 스트레스 100/100 두 번(잔존 0). Runner 강제 종료 시 CLI 잔존 한계 확인(Phase 2 cgroup). 실제 모델 호출 0회. 커밋 안 함. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.

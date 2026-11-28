@@ -4,7 +4,7 @@ Independent minds. Connected reasoning.
 
 ThinkMesh는 한 사람이 여러 기기에서 쓰는 AI 답변 검증 플랫폼이다. Codex와 Claude가 같은 질문에 독립적으로 답하고, 서버가 불일치와 중요한 공통 주장을 근거와 대조한다. 최종 답변에는 사용한 근거, 소수 의견, 미해결 쟁점과 검증 범위가 함께 남는다.
 
-현재 작업은 **Phase 0A, 실제 Dual 보류**다. 이 저장소에서 실행할 수 있는 것은 Provider 출력 검증 도구와 로컬 fake CLI 테스트다. 실행 계정은 `puzzle`이며 ThinkMesh 전용 Claude 프로필에서 구독 로그인을 확인했다. 실제 호출은 예산 승인 대기 중이다. 최신 판정과 재개 지점은 [단계 진행표](docs/phase-status.md)에 있다.
+Phase 0A는 Go로 끝났다(Claude·Codex 실제 구조화 출력 각 20/20). 현재 작업은 **Phase 0B**다. 이 저장소에서 실행할 수 있는 것은 0A의 Provider 출력 검증 도구, 0B의 최소 ProcessRunner, 그리고 각각의 로컬 fake CLI 테스트다. 실행 계정은 `puzzle`이며 ThinkMesh 전용 Claude·Codex 프로필에서 구독 로그인을 확인했다. 최신 판정과 재개 지점은 [단계 진행표](docs/phase-status.md)에 있다.
 
 ## 로컬 재현
 
@@ -14,7 +14,11 @@ ThinkMesh는 한 사람이 여러 기기에서 쓰는 AI 답변 검증 플랫폼
 python3 -m unittest discover -s tests/phase0a -v
 python3 tools/phase0a/anonymous-status.py
 bash -n tools/phase0a/capture-one.sh
+python3 -m unittest discover -s server/tests -t server -v
+python3 tools/phase0b/stress_runner.py --iterations 100
 ```
+
+0B 테스트는 표준 라이브러리만 쓰지만 Linux의 프로세스 그룹과 `/proc`이 필요하다.
 
 이 개발 환경에서는 Ubuntu 기본 Python 3.10.12, 배포판의 jsonschema 3.2.0, 표준 unittest를 사용했다. 별도 개발 환경이 필요하면 같은 Python의 프로젝트 전용 venv와 [PoC 의존성 목록](tools/phase0a/requirements.txt)이 후보이다. 의존성 설치는 필요할 때 승인받는다. FastAPI·Pydantic 계약과 Flutter 프로젝트는 각 구현 단계에서 도입한다.
 
@@ -26,4 +30,5 @@ bash -n tools/phase0a/capture-one.sh
 | [마스터 개발 지시서](ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md) · [원본 보존 사본](docs/design/ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md) | 상단 지시와 상세 설계·검토 기록 |
 | [아키텍처](docs/architecture.md) · [결정 로그](docs/decisions.md) · [위험 목록](docs/risks.md) | 확정사항, 권고, 충돌 해소 및 잔여 위험 |
 | [단계 진행표](docs/phase-status.md) · [전체 PoC 추적표](docs/poc/matrix.md) | 현재 상태와 단계별 통과 조건 |
+| [0B 검증 기록](docs/poc/phase-0b.md) | ProcessRunner 구현, 종료 검증, 남은 0B 항목 |
 | [0A 검증 기록](docs/poc/phase-0a.md) · [공식 정책 검토](docs/poc/policy.md) · [대상 서버 절차](docs/poc/target.md) | 실제로 확인한 항목, 차단 사유, 승인 후 사용할 명령 |

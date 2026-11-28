@@ -1,6 +1,6 @@
 # 목표 아키텍처
 
-제품의 원본 데이터는 Ubuntu 서버에 둔다. 하나의 N-Provider 엔진에서 Single, 기본 Dual(Codex + Claude), 조건부 Triple을 설정으로 표현한다. Provider 수 증가의 가치는 동일 예산 비교군에 대한 사실 정확도·요구사항 충족률·올바른 주장 훼손률로 평가한다. 0A 저장소에는 출력 형식을 검증하는 PoC만 있다.
+제품의 원본 데이터는 Ubuntu 서버에 둔다. 하나의 N-Provider 엔진에서 Single, 기본 Dual(Codex + Claude), 조건부 Triple을 설정으로 표현한다. Provider 수 증가의 가치는 동일 예산 비교군에 대한 사실 정확도·요구사항 충족률·올바른 주장 훼손률로 평가한다. 저장소에는 0A의 출력 형식 검증 PoC와 0B에서 추가한 최소 ProcessRunner(`server/thinkmesh/common/process/`)가 있다.
 
 | 경계 | 책임과 제약 |
 |---|---|

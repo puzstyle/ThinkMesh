@@ -32,7 +32,7 @@
 | P0-ISO-1 | 0A | 로그인·실행 계정, 설정 경로의 생성 위치(메타데이터만) | PASS 메타데이터 한정 · puzzle, 전용 디렉터리 2개(0700)에 각 인증 파일(0600) 생성. 로그인·실제 호출 시간대에 ThinkMesh 호출로 인한 기본 위치(~/.codex·~/.claude) 변경 없음. Codex 20회 시간대의 `~/.codex` 로그 DB 변경 2건은 그 파일을 연 개발용 Codex 프로세스 2개(CODEX_HOME 미지정)가 만든 것으로 판단했다. 이미 종료된 호출 프로세스의 쓰기는 직접 추적할 수 없다. 설정 분리는 보안 격리가 아니다 |
 | P0-ISO-2 | 0B | 선택적 bubblewrap으로 타 인증·DB·토큰·다른 Run 접근 거부 | NOT_RUN |
 | P0-ISO-3 | 0B | Read 거부 규칙(합성 파일) | NOT_RUN |
-| P0-SRV-1 | 0B / 2 | 로컬 종료 100회 잔존 0, 서비스 재시작 시 cgroup 정리 | NOT_RUN |
+| P0-SRV-1 | 0B / 2 | 로컬 종료 100회 잔존 0, 서비스 재시작 시 cgroup 정리 | **PASS (0B 로컬, Mock)** · 가짜 CLI 종료 100회 두 번, 잔존 0(2026-11-29). Runner 강제 종료·setsid 이탈은 그룹 정리로 잡지 못함을 확인. 서비스 cgroup 정리는 Phase 2 NOT_RUN · [기록](phase-0b.md) |
 | P0-SRV-2 | 2 | snapshot·outbox 재생 경합 1,000회 누락·중복 0 | NOT_RUN |
 | P0-SRV-3 | 2 | 3 Run + 3 SSE heartbeat 지연 <1초 | NOT_RUN |
 | P0-NET-1 | 4 | Fold7 LTE VPN health/REST | NOT_RUN |
