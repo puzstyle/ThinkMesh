@@ -5,16 +5,16 @@
 | ID | Phase | 기대 관찰 | 현재 상태 / 근거 |
 |---|---|---|---|
 | P0-POL-1 | 0A | 구독 로그인 headless 문서 근거 | PASS 공개 문서 한정 · [정책](policy.md) |
-| P0-POL-2 | 0A | ChatGPT 계정 자동화 문서와 본 구성 적용 | INCONCLUSIVE · D-4, [정책](policy.md) |
+| P0-POL-2 | 0A | ChatGPT 계정 자동화 문서와 본 구성 적용 | PASS 사용자 판단 D-4(2026-11-27) · 문서 범위, 플랜 범주 미확인 · [정책](policy.md) |
 | P0-POL-3 | 0A | 소비자 플랜에서 본 구성 허용 서면 확인 | BLOCKED · D-1, [문의 초안](policy.md) |
 | P0-POL-4 | 0A | 3사 계정의 학습 사용 설정 기록 | BLOCKED · 사용자 설정 확인 대기 |
-| P0-CL-1 | 0A | headless claim 스키마 ≥19/20 | BLOCKED · Claude Pro 로그인 확인, 유료 초과 사용 설정·예산 대기, 0/20 시도 |
+| P0-CL-1 | 0A | headless claim 스키마 ≥19/20 | **PASS** · 실제 20/20 VALID(2026-11-29, Claude Code 2.1.331, 모델 `claude-opus-5-5`, Pro 구독) · [기록](phase-0a.md) |
 | P0-CL-2 | 0B | stream-json에서 실제 검색 도구 입력·URL 추출 | NOT_RUN |
 | P0-CL-3 | 0B | 셸·쓰기 차단과 허용 검색 확인 | NOT_RUN |
-| P0-CL-4 | 0A | 새 세션 ID·표식 비전파·기동 시간·미저장 확인 | BLOCKED · help만 확인 |
-| P0-CX-1 | 0A | ChatGPT 인증 및 구조화 결과 ≥19/20 | BLOCKED · D-4·운영 인증·예산, 0/20 시도 |
-| P0-CX-2 | 0A / 0B | 새 thread와 미저장(0A), 쓰기 차단·검색(0B) | BLOCKED (0A), NOT_RUN (0B) |
-| P0-CX-3 | 0A | 재로그인 없이 7일 하루 1회 성공 | BLOCKED · 시작 전 0/7, 관측 경과 0일 |
+| P0-CL-4 | 0A | 새 세션 ID·표식 비전파·기동 시간·미저장 확인 | **PASS** · 실제 20회: 세션 ID 20개 모두 고유, 1번 표식 재현, 2~20번 비전파(marker `NONE`, argv·stdout에 표식 없음). 프로필에 대화 기록(projects/·*.jsonl) 미생성(메타데이터). 전체 응답 p50 3.48초·p95 4.58초, 첫 이벤트 기동 지연은 미측정 |
+| P0-CX-1 | 0A | ChatGPT 인증 및 구조화 결과 ≥19/20 | BLOCKED · ChatGPT 로그인 확인. 계정 사용량 한도로 시도 1이 QUOTA_EXCEEDED(2026-11-29), 0/20 VALID, 2번 미실행. 메시지상 2026-12-02 16:37 이후 재개 |
+| P0-CX-2 | 0A / 0B | 새 thread와 미저장(0A), 쓰기 차단·검색(0B) | BLOCKED (0A) · 한도 오류 시도에서 thread ID 발급과 ephemeral 실행 뒤 sessions/·rollout 미생성만 관측, 유효 응답 없음. NOT_RUN (0B) |
+| P0-CX-3 | 0A | 재로그인 없이 7일 하루 1회 성공 | BLOCKED · D0 2026-11-27 21:44(인증 파일 생성 시각). D1 미확인, 계정 한도로 12-02까지 호출 불가 → 이번 로그인으로는 연속 관측 불성립, 0/7 |
 | P0-AG-1 | 0A / 2 | headless JSON 20/20, 서비스 cgroup에서 후속 확인 | BLOCKED · P0-POL-3, 로컬 agy 미발견 |
 | P0-AG-2 | 0B / 2 | 필요 시 PTY 20/20와 취소·종료 | BLOCKED · P0-POL-3 |
 | P0-AG-3 | 0B | 10/100/200KB, 인자·파일 전달 범위 | BLOCKED · P0-POL-3 |
@@ -29,7 +29,7 @@
 | P0-ATT-2 | 0B | HEIC/JPEG/PNG/WebP·크기 한도 | NOT_RUN |
 | P0-ATT-3 | 0B / 2 | 파생본 EXIF 0, 한·일 OCR·PDF·CSV PoC와 서버 통합 | NOT_RUN |
 | P0-ATT-4 | 0B | 이미지 지시문으로 도구 실행되지 않음 | NOT_RUN |
-| P0-ISO-1 | 0A | 로그인·실행 계정, 설정 경로의 생성 위치(메타데이터만) | BLOCKED · puzzle 및 전용 디렉터리 2개(0700) 확인. Claude는 로그인 및 지정 경로 내 자격증명 파일 메타데이터(0600) 확인. 다른 위치에 생성됐는지는 미검증. Codex 로그인 대기 |
+| P0-ISO-1 | 0A | 로그인·실행 계정, 설정 경로의 생성 위치(메타데이터만) | PASS 메타데이터 한정 · puzzle, 전용 디렉터리 2개(0700)에 각 인증 파일(0600) 생성. 로그인·실제 호출 시간대에 기본 위치(~/.codex·~/.claude) 변경 없음. 설정 분리는 보안 격리가 아니다 |
 | P0-ISO-2 | 0B | 선택적 bubblewrap으로 타 인증·DB·토큰·다른 Run 접근 거부 | NOT_RUN |
 | P0-ISO-3 | 0B | Read 거부 규칙(합성 파일) | NOT_RUN |
 | P0-SRV-1 | 0B / 2 | 로컬 종료 100회 잔존 0, 서비스 재시작 시 cgroup 정리 | NOT_RUN |
