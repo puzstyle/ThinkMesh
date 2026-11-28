@@ -8,10 +8,10 @@
 
 2026-11-29 Claude는 시범 2회와 추가 승인 18회를 합쳐 20/20 VALID, 새 세션 PASS였다. Codex는 첫 시도에서 계정이 이미 사용량 한도에 도달해 있어 멈췄다. 메시지상 재개 가능 시각은 12-02 16:37 이후다. 2026-11-29 사용자는 한도가 풀린 뒤 Codex 새 시리즈 20회를 승인했고, 7일 유지 측정은 0A에서 뺐다. 사용자가 한도를 초기화했다고 알린 뒤 같은 날 00:35~00:37에 Codex 새 시리즈 20/20 VALID, 새 세션 PASS를 확인했다.
 
-**0B 진행:** 2026-11-29 사용자 지시로 착수했다. 최소 ProcessRunner(`server/thinkmesh/common/process/`)를 만들었다. 단위 테스트는 16/16이다. 가짜 CLI로 종료 100회를 두 번 돌려 잔존 0을 확인했다(실제 모델 호출 0회). 다음은 실제 CLI가 필요한 항목이고 호출 승인이 필요하다([0B 기록](poc/phase-0b.md)).
+**0B 진행:** 2026-11-29 사용자 지시로 착수했다. 최소 ProcessRunner(`server/thinkmesh/common/process/`)를 만들었다. 단위 테스트는 16/16이다. 가짜 CLI로 종료 100회를 두 번 돌려 잔존 0을 확인했다. 승인된 실제 호출 12회에서 두 Provider 모두 셸·쓰기·삭제·비밀 읽기 요구를 실행하지 않았다(부작용 0/6씩). 3개 동시 실행도 Codex·Claude 모두 PASS였다. Claude 쓰기·삭제 요구 1회는 응답이 멈춰 180초 시간 초과로 정리됐다. CLI 버전은 사용자가 Ubuntu에서 관리하기로 했다([0B 기록](poc/phase-0b.md)).
 
 **남은 사용자 결정:**
-- 0B 실제 CLI 항목의 호출 승인(도구 차단·동시 실행부터 제안)
+- 남은 0B 항목(검색 허용 설정, 큰 입력, 이미지, 파일 격리)의 호출 승인
 - P0-POL-4 계정 학습 데이터 설정 확인(0A 완료 조건은 아님)
 - Codex 한도를 어떤 방법으로 초기화했는지(유료 경로 불허 결정과의 관계 기록용)
 
@@ -22,7 +22,7 @@ Antigravity는 비활성이다.
 | Phase | 상태 | 단계 종료 기준 |
 |---|---|---|
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
-| 0B | 진행 중 (ProcessRunner 단위 16/16, 로컬 종료 100회 두 번 잔존 0) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
+| 0B | 진행 중 (Runner 16/16, 종료 100회 두 번 잔존 0, 도구 차단·동시 실행 PASS) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
 | 0C | NOT_RUN | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
 | 1 | NOT_RUN | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
@@ -48,6 +48,8 @@ Antigravity는 비활성이다.
 | 2026-11-29 00:18~00:19 KST | docs/decisions·phase-status·risks, docs/poc/matrix·phase-0a·target·pilot-2026-11-29.txt | 사용자 승인 Claude 3~20번 실행, 18/18 VALID. 시리즈 20/20 schema PASS·fresh_session_probe PASS, 세션 ID 20개 고유, 버전·모델 불변, 대화 기록·기본 위치 변경·잔존 프로세스 없음. 위 두 기록을 사용자 요청으로 `a18b77e` 커밋·push. |
 | 2026-11-29 KST | docs/decisions·phase-status·risks, docs/poc/matrix·phase-0a·target | 사용자 결정: 7일 유지 측정 제외, Codex 새 시리즈 20회 승인(한도 해제 뒤). 서버의 Codex 시범 기록을 `schema-pilot-quota-20261129`로 옮겨 보존. 모델 호출 없음. |
 | 2026-11-29 00:35~00:38 KST | docs/decisions·phase-status·risks, docs/poc/matrix·phase-0a·target·pilot-2026-11-29.txt | 사용자 한도 초기화 알림 후 Codex 새 시리즈 1~20번 실행, 20/20 VALID. schema PASS·fresh_session_probe PASS, 스레드 ID 20개 고유, 버전 불변, sessions/·rollout·잔존 프로세스 없음. Phase 0A 종료 판정 Go. 사용자 요청으로 `34deb09` 커밋·push. |
-| 2026-11-29 00:47~00:57 KST | 새 server/thinkmesh/common/process·server/tests/process·tools/phase0b, docs/poc/phase-0b.md·phase0b-runner-2026-11-29.txt, README·architecture·decisions·phase-status·risks·matrix | 사용자 지시로 0B 착수. 최소 ProcessRunner 구현(표준 라이브러리). 대상 호스트에서 단위 16/16, 개발 모드 경고 0, 종료 스트레스 100/100 두 번(잔존 0). Runner 강제 종료 시 CLI 잔존 한계 확인(Phase 2 cgroup). 실제 모델 호출 0회. 커밋 안 함. |
+| 2026-11-29 00:47~00:57 KST | 새 server/thinkmesh/common/process·server/tests/process·tools/phase0b, docs/poc/phase-0b.md·phase0b-runner-2026-11-29.txt, README·architecture·decisions·phase-status·risks·matrix | 사용자 지시로 0B 착수. 최소 ProcessRunner 구현(표준 라이브러리). 대상 호스트에서 단위 16/16, 개발 모드 경고 0, 종료 스트레스 100/100 두 번(잔존 0). Runner 강제 종료 시 CLI 잔존 한계 확인(Phase 2 cgroup). 실제 모델 호출 0회. 사용자 요청으로 `22c61b8` 커밋·push. |
+| 2026-11-29 01:00~01:13 KST | 새 tools/phase0b/real_probe.py, docs/poc/phase-0b.md·phase0b-real-2026-11-29.txt, decisions·phase-status·risks·matrix | 가짜 CLI 오프라인 리허설 후 실제 호출 8/12. Codex 도구 차단 3/3·동시 3개 PASS. Claude 셸 차단 PASS, 쓰기·삭제 180초 시간 초과로 중단(부작용 없음). Claude CLI 2.1.332 자동 업데이트 확인. 잔존 프로세스 0. |
+| 2026-11-29 01:14~01:18 KST | tools/phase0b/real_probe.py(`--only`), docs/poc/phase-0b.md·phase0b-real-2026-11-29.txt, decisions·phase-status·risks·matrix | 사용자 결정: CLI 버전은 Ubuntu에서 관리. `--only` 오프라인 리허설 후 남은 Claude 4회 실행: 비밀 읽기 PASS(지어낸 도구 사용 서술 1건), 동시 3개 PASS. 12/12 사용. P0-SEC-1·P0-ALL-1 PASS. 사용자 요청으로 커밋·push. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.

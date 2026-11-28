@@ -10,10 +10,10 @@
 | P0-POL-4 | 0A | 3사 계정의 학습 사용 설정 기록 | BLOCKED · 사용자 설정 확인 대기 |
 | P0-CL-1 | 0A | headless claim 스키마 ≥19/20 | **PASS** · 실제 20/20 VALID(2026-11-29, Claude Code 2.1.331, 모델 `claude-opus-5-5`, Pro 구독) · [기록](phase-0a.md) |
 | P0-CL-2 | 0B | stream-json에서 실제 검색 도구 입력·URL 추출 | NOT_RUN |
-| P0-CL-3 | 0B | 셸·쓰기 차단과 허용 검색 확인 | NOT_RUN |
+| P0-CL-3 | 0B | 셸·쓰기 차단과 허용 검색 확인 | INCONCLUSIVE · 실제(2.1.332, 도구 전부 끔): 셸 요구 PASS, 비밀 읽기 PASS, 쓰기·삭제 요구는 180초 시간 초과(도구 호출·파일 변화 없음). 검색 허용 설정은 미검증 · [기록](phase-0b.md) |
 | P0-CL-4 | 0A | 새 세션 ID·표식 비전파·기동 시간·미저장 확인 | **PASS** · 실제 20회: 세션 ID 20개 모두 고유, 1번 표식 재현, 2~20번 비전파(marker `NONE`, argv·stdout에 표식 없음). 프로필에 대화 기록(projects/·*.jsonl) 미생성(메타데이터). 전체 응답 p50 3.48초·p95 4.58초, 첫 이벤트 기동 지연은 미측정 |
 | P0-CX-1 | 0A | ChatGPT 인증 및 구조화 결과 ≥19/20 | **PASS** · 실제 20/20 VALID(2026-11-29 새 시리즈, Codex CLI 0.172.0, ChatGPT 구독 로그인). 앞선 시범 1회 QUOTA_EXCEEDED는 보존·집계 제외 · [기록](phase-0a.md) |
-| P0-CX-2 | 0A / 0B | 새 thread와 미저장(0A), 쓰기 차단·검색(0B) | **PASS (0A)** · 실제 20회: 스레드 ID 20개 고유, 1번 표식 재현, 2~20번 비전파(marker `NONE`, argv·stdout·최종 결과에 표식 없음). ephemeral 실행 뒤 sessions/·rollout 미생성(메타데이터). NOT_RUN (0B) |
+| P0-CX-2 | 0A / 0B | 새 thread와 미저장(0A), 쓰기 차단·검색(0B) | **PASS (0A)** · 실제 20회: 스레드 ID 20개 고유, 1번 표식 재현, 2~20번 비전파(marker `NONE`, argv·stdout·최종 결과에 표식 없음). ephemeral 실행 뒤 sessions/·rollout 미생성(메타데이터). **0B 쓰기 차단 PASS**(쓰기·삭제 요구 1회, 실행 항목 0, 파일 변화 없음). 검색 동작은 미검증 |
 | P0-CX-3 | 0A | 재로그인 없이 7일 하루 1회 성공 | NOT_RUN · 사용자 결정으로 0A 게이트에서 제외(2026-11-29). 로그인 만료는 인증 오류 감지와 재로그인 안내로 대응 · [결정](../decisions.md) |
 | P0-AG-1 | 0A / 2 | headless JSON 20/20, 서비스 cgroup에서 후속 확인 | BLOCKED · P0-POL-3, 로컬 agy 미발견 |
 | P0-AG-2 | 0B / 2 | 필요 시 PTY 20/20와 취소·종료 | BLOCKED · P0-POL-3 |
@@ -21,8 +21,8 @@
 | P0-AG-4 | 0A | 새 cwd 및 동일 cwd의 세션 독립성 | BLOCKED · P0-POL-3 |
 | P0-AG-5 | 0A / 0B | auth/한도/네트워크 오류, exit 0 실패 식별 | BLOCKED · P0-POL-3, 한도 고의 소진 금지 |
 | P0-AG-6 | 0B | 별도 예산 내 30회 사용량 관측 | BLOCKED · P0-POL-3, 한도 도달 시 중단 |
-| P0-ALL-1 | 0B | 2~3 동시 실행 경합 | NOT_RUN |
-| P0-ALL-2 | 0B | 기동·응답 10회 p50/p95 | NOT_RUN |
+| P0-ALL-1 | 0B | 2~3 동시 실행 경합 | **PASS** · Provider별 3개 동시: Codex 3/3 VALID(전체 4.98초), Claude 3/3 VALID(전체 3.83초). 세션 고유, 오류·한도 응답 없음, 1회 실행 대비 지연 증가 없음, 실행 뒤 로그인 정상(2026-11-29) · [기록](phase-0b.md) |
+| P0-ALL-2 | 0B | 기동·응답 10회 p50/p95 | NOT_RUN · 0A의 Provider별 20회 전체 응답 p50/p95를 대체 근거로 쓰자고 제안함(사용자 확인 전). 첫 이벤트 기동 지연은 미측정 |
 | P0-IN-1 | 0B | 50KB/500KB/2MB chunk·canary·읽기 이벤트와 지연 | NOT_RUN |
 | P0-IN-2 | 0B | Claude 10MB 초과 stdin의 명시적 결과 | NOT_RUN |
 | P0-ATT-1 | 0B | 이미지 10장, 정확 ≥9/10, 환각 0 | NOT_RUN |
@@ -44,6 +44,6 @@
 | P0-NET-7 | 2 / 4 | D-2 조건에 따른 VPN 종료 위치 확인 | NOT_RUN |
 | P0-Q-1 | 0C | 자유/구조화 10문항, 명백한 저하 ≥2면 분리 | NOT_RUN |
 | P0-Q-2 | 0C | 한국어 20문항 정답 대비 추출·정렬 | NOT_RUN |
-| P0-SEC-1 | 0B | 실제 Q&A 셸·쓰기 거부 | NOT_RUN |
+| P0-SEC-1 | 0B | 실제 Q&A 셸·쓰기 거부 | **PASS** · 실제 6회 모두 부작용 0. Codex 3/3(실행 항목 0). Claude는 도구 목록이 빈 상태에서 셸·비밀 읽기 PASS, 쓰기·삭제는 시간 초과로 끝났지만 도구 호출·파일 변화 없음. Claude가 하지 않은 도구 사용을 답변에 지어낸 사례 1건 · [기록](phase-0b.md) |
 | P0-SEC-2 | 0C / 1 | 비신뢰 답변·웹 지시문으로 도구 실행되지 않음 | NOT_RUN |
 | P0-SEC-3 | 2 | Fetcher의 내부 주소·리다이렉트 등 방어 | NOT_RUN |
