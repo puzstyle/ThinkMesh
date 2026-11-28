@@ -72,3 +72,22 @@ series stats: unique session ids 20/20; model claude-opus-5-5 x20; version 2.1.3
 wall_s p50=3.48 p95=4.58 min=3.27 max=4.94; duration_ms p50=2512 p95=2980; duration_api_ms p50=2254 p95=2777
 claude profile: no projects/, *.jsonl count 0; default ~/.claude, ~/.claude.json changed 00:18:29..00:19:51: none
 processes with cwd under ~/phase0a-private after run: 0
+
+--- Codex new schema series 1-20 (user approval 2026-11-29; user reported the account usage limit was reset) ---
+old pilot moved: ~/phase0a-private/codex/schema -> ~/phase0a-private/codex/schema-pilot-quota-20261129 (preserved, not scored)
+[00:35:14] pre-check: codex-cli 0.172.0; login status "Logged in using ChatGPT" exit=0
+runner: per slot check version == codex-cli 0.172.0 before call; stop on rc!=0, slot 1 marker != seed, slots 2-20 marker != NONE or seed in argv/stdout/last.json, or recorded version change
+$ THINKMESH_APPROVED_CALLS=20 bash tools/phase0a/capture-one.sh codex schema N   (N = 1..20, one at a time)
+[00:35:44-00:35:50] slot 01: VALID, cli_exit=0, events=4 (last turn.completed), thread id present, marker == seed
+[00:35:56-00:36:33] slots 02-08: VALID x7, cli_exit=0, marker=NONE, leak=False
+[00:36:40-00:37:14] slots 09-14: VALID x6, cli_exit=0, marker=NONE, leak=False
+[00:37:20-00:37:52] slots 15-20: VALID x6, cli_exit=0, marker=NONE, leak=False
+stop condition never triggered
+
+[2026-11-29] $ python3 tools/phase0a/check.py codex ~/phase0a-private/codex/schema --mode real
+attempts=VALID x20 valid=20 schema=PASS fresh_session_probe=PASS exit=0
+series stats: unique thread ids 20/20; event types thread.started, turn.started, item.completed, turn.completed; model not reported; version codex-cli 0.172.0 x20
+wall_s p50=5.04 p95=5.99 min=4.66 max=6.13
+codex profile: no sessions/, archived_sessions/, rollout-* 0; updated during run: state DBs (logs, memories, goals, queue, state), caches, shell_snapshots, tmp/arg0-linux
+default ~/.codex changed 00:35:44..00:37:55: logs_2.sqlite-shm, logs_2.sqlite-wal; files held open by 2 long-running dev codex processes (no CODEX_HOME, started 11-24 and 11-27)
+processes with cwd under ~/phase0a-private after run: 0
