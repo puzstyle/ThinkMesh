@@ -8,13 +8,16 @@ import unittest
 
 FIXTURE = Path(__file__).with_name("fake_cli.py").resolve()
 TOOLS = FIXTURE.parents[2] / "tools/phase0a"
+sys.path.insert(0, str(TOOLS.parent))
+from session_workspace import sessions_dir
 sys.path.insert(0, str(TOOLS))
 from check import Attempt, LIMIT, inspect_attempt, report, score_schema, score_sessions
 
 
 class Phase0A(unittest.TestCase):
     def setUp(self):
-        temp = TemporaryDirectory()
+        """Create a private temporary workspace for this test case."""
+        temp = TemporaryDirectory(prefix="phase0a-unit-", dir=sessions_dir())
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
@@ -36,7 +39,7 @@ class Phase0A(unittest.TestCase):
                     (directory / "seed").write_text("local-seed")
             cli = subprocess.run([sys.executable, str(TOOLS / "check.py"), provider,
                                   str(directory.parent), "--mode", "mock"],
-                                 capture_output=True, check=True, timeout=5)
+                                 cwd=self.root, capture_output=True, check=True, timeout=5)
             summary = json.loads(cli.stdout)
             self.assertEqual((summary["mode"], summary["valid"], summary["schema"],
                               summary["fresh_session_probe"]), ("mock", 20, "PASS", "PASS"))
@@ -102,7 +105,7 @@ class Phase0A(unittest.TestCase):
 
     def test_unapproved_target_command_exits_before_login(self):
         cli = subprocess.run(["bash", str(TOOLS / "capture-one.sh"), "codex", "schema", "1"],
-                             env={"PATH": "/usr/bin:/bin"}, capture_output=True, timeout=5)
+                             cwd=self.root, env={"PATH": "/usr/bin:/bin"}, capture_output=True, timeout=5)
         self.assertEqual(cli.returncode, 2)
         self.assertIn(b"approval", cli.stderr)
 
@@ -126,7 +129,7 @@ class Phase0A(unittest.TestCase):
                 env = {"PATH": f"{bins}:{os.environ['PATH']}", "HOME": str(self.root),
                        "USER": "inherited-login-name", "THINKMESH_APPROVED_CALLS": "1"}
                 cli = subprocess.run(["bash", str(TOOLS / "capture-one.sh"), provider, "schema", "1"],
-                                     env=env, capture_output=True, timeout=5)
+                                     cwd=self.root, env=env, capture_output=True, timeout=5)
                 self.assertEqual(cli.returncode, 3)
                 command = (self.root / "observed").read_text().splitlines()
                 self.assertEqual(command[:2], ["puzzle", str(profile)])

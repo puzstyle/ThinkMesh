@@ -4,18 +4,24 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from session_workspace import sessions_dir
+
+
 def probe(provider):
+    """Check login status in a disposable session with an empty provider profile."""
     binary = shutil.which(provider)
     if binary is None:
         return "BLOCKED (executable missing)"
-    with TemporaryDirectory(prefix="thinkmesh-anonymous-") as temporary:
+    with TemporaryDirectory(prefix="anonymous-", dir=sessions_dir()) as temporary:
         profile = Path(temporary) / "profile"
         profile.mkdir()
         env = {"PATH": os.defpath + os.pathsep + str(Path(binary).parent),
-               "HOME": temporary, "LANG": "C.UTF-8"}
+               "HOME": temporary, "TMPDIR": temporary, "LANG": "C.UTF-8"}
         if provider == "codex":
             env["CODEX_HOME"] = str(profile)
             args = ["-c", 'cli_auth_credentials_store="file"', "login", "status"]

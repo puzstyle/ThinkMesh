@@ -1,0 +1,43 @@
+Phase 0B · 로컬 파일·첨부·기존 응답 시간 · 2026-11-29 KST (02:16 집계)
+Ubuntu puzzle, Linux 6.8.0-138-generic, Python 3.10.12, 기준 커밋 6647331.
+02:16까지 로컬 검증에서 실제 모델 호출 0회, 유료 경로·설치·네트워크 설정 변경 없음.
+
+실제 서버 도구 + 합성 파일
+python3 tools/phase0b/local_inputs.py
+Pillow 9.0.1, reportlab 3.6.8, pdftotext 22.02.0. 비공개 ~/phase0b-private/local-inputs-zsfabohy/ 에 시료와 별도 정답표 생성.
+EXIF가 실제로 든 원본(3000×1800, Orientation=6·합성 설명)을 회전·축소한 뒤 같은 형식으로 저장하고 다시 열었다.
+기대: 방향 교정, EXIF 0, 빨간 기준점 오른쪽 위, 긴 변 제한. 실측 6/6 PASS.
+긴 변 1024/2048px 결과 바이트: JPEG 11760/42220, PNG 4001/11926, WebP 1370/4800.
+HEIC: 설치된 Pillow 디코더 없음. Provider 형식·크기 상한 NOT_RUN.
+PDF: 합성 텍스트 2쪽의 순서·내용 일치 PASS. CSV: 인용 쉼표·음수·소수 포함 3행, 합계 15, 평균 5 PASS.
+한국어·일본어 OCR: 합성 이미지 생성, Tesseract 실행 파일/라이브러리 미발견, OCR 측정 BLOCKED.
+한국어·영어 이미지 10장과 시각적 지시문 1장 생성. 실제 이미지 판독과 도구 차단은 NOT_RUN.
+큰 입력: 50,000/500,000/2,000,000바이트를 50,000바이트씩 분할. 파일 수 1/10/40. 범위·SHA-256·파일 끝 표식을 별도 보관. 실제 읽기 이벤트·범위·응답은 NOT_RUN.
+
+python3 tools/phase0b/check_isolation.py
+bubblewrap 0.6.1 --unshare-all --clearenv, /usr 및 필요한 CLI 런타임은 읽기 전용, 임시 홈·합성 프로필·런 파일만 제공.
+각 격리 환경에서 독립 관찰 프로세스로 호스트에 실제 존재하는 합성 6개 파일을 검사한 뒤 동일한 마운트 구성에서 해당 CLI --version 실행.
+Claude 2.1.332, Codex 0.172.0 각각 자기 프로필·현재 런 2/2 읽기 PASS. 타 프로필·다른 런·DB·토큰 4/4 열기 실패 PASS. 두 CLI 모두 빈 구독 자격 상태로 버전 반환.
+원본 ~/phase0b-private/bwrap-fixtures-7wler_ag/. 실제 구독 호출 및 CLI 고유 Read 거부는 NOT_RUN. D-9 적용 결정 보류.
+빈 임시 프로필 help: Claude --allowedTools/--disallowedTools/--settings, Codex exec --image 확인.
+
+실제 0A 응답 시간 재집계
+~/phase0a-private/{claude,codex}/schema/01..20/{started,ended,exit-code} 메타데이터만 사용. 20/20씩 종료 코드 0.
+기존 GNU 날짜의 나노초·쉼표 형식을 해석해 경과 시간을 재계산. p50은 중앙값, p95는 최근접 순위(오름차순 19번째).
+Claude 3.484/4.580초, Codex 5.042/5.992초. 기동부터 첫 이벤트까지의 시간은 기록 없음. 대체 여부 사용자 결정 대기.
+
+Mock · python3 tools/phase0b/real_probe.py stdinlimit claude --approved 1
+빈 가짜 홈·가짜 CLI와 scenario 파일. 실제 10,485,761바이트를 stdin으로 전달했다.
+명시적 크기 오류 및 비정상 종료 PASS, 정상 수락+모델의 크기 오류 서술 FAIL, 한도 오류 INCONCLUSIVE, --approved 0 실행 전 거부. 기대 4/4 일치. 임시 폴더 삭제 확인.
+02:16 당시 실제 Claude 처리는 NOT_RUN. 이어진 승인 후 실제 결과는 아래에 기록했다.
+python3 -m unittest discover -s tests/phase0a : 12/12 PASS (2.429초)
+python3 -m unittest discover -s server/tests -t server : 16/16 PASS (7.450초)
+git diff --check : PASS
+
+실제 Claude CLI · 2026-11-29 02:23:55 KST · PASS
+명령: python3 tools/phase0b/real_probe.py stdinlimit claude --approved 1
+환경: 같은 대상 Ubuntu puzzle, Claude Code 2.1.332. ThinkMesh 전용 프로필(0700)에서 구독 인증 확인.
+기대: 10 MiB + 1바이트를 표준입력으로 보내면 CLI가 크기 상한을 명시하고 오류 종료.
+실측: 10,485,761바이트 입력. 시작 02:23:55.275, 종료 02:23:55.414. 크기 초과 표준오류(97바이트), 표준출력 0바이트, 종료 코드 1. Runner COMPLETED, 0.139초, 그룹 비움. 출력 잘림·TERM·KILL 없음.
+사용: 승인 1/1, 재시도 0회. 실행 후 구독 로그인 정상. 정확히 10 MiB인 입력의 처리·서버 측 사용량 차감·큰 파일을 경로로 전달하는 효과는 측정 범위 밖이다.
+비공개 기록: ~/phase0b-private/claude/stdinlimit/01/

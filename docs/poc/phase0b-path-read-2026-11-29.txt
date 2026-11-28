@@ -1,0 +1,22 @@
+Phase 0B · Codex 50KB 경로 전달 / Claude 500KB 재검사 · 2026-11-29 KST
+환경: Ubuntu puzzle, 기준 커밋 6647331. 공식 CLI 전용 프로필(각 0700), 실측 전후 구독 로그인 정상.
+승인: 각 CLI 1회, 2MB 제외. 실제 호출을 포함한 모든 테스트 작업 폴더는 저장소 sessions/ 아래.
+Claude /usage 화면은 첫 실행 테마 선택으로 사용량 수치를 확인하지 못했다. 사용자 즉시 진행 지시 후 승인된 실제 시도의 한도 이벤트로 판정.
+이전 Claude 500KB 원본 및 해당 시료는 검사 시 종전 위치에 없었다. 이번에는 sessions/local-inputs-vupin3f9의 같은 규격·새 표식 시료를 사용하고 별도 결과 폴더를 예약했다.
+
+Mock · Codex 완독(PASS)·읽기/표식만 있음(INCONCLUSIVE)·미열람(FAIL)·한도 오류(INCONCLUSIVE)·승인 불일치(실행 전 차단) 5/5 기대 일치. 임시 모의 CLI 삭제.
+실제 명령 (저장소 루트 기준):
+python3 tools/phase0b/real_probe.py read50k codex --fixture-dir sessions/local-inputs-vupin3f9 --approved 1
+python3 tools/phase0b/real_probe.py read500k claude --fixture-dir sessions/local-inputs-vupin3f9 --approved 1 --run-label recheck-20261129
+
+실제 Codex 0.172.0 · FAIL · 03:14:50~03:14:56. 6.599초.
+50,000바이트 합성 파일 1개, 0400. 프롬프트는 경로만 전달. 파일 내용·정답·해시는 미제공. Q&A 설정(구독 인증, read-only, 셸·unified_exec·웹·플러그인·hooks 비활성) 유지.
+입력 복사를 마친 뒤 대상 파일 1개에만 inotify 감시를 설정했다. 실행 동안 IN_OPEN 0, IN_ACCESS 0, 이벤트 넘침 없음. 최종 context_ack=[]; 정답·해시 불일치. turn.completed, 종료 코드 0, 그룹 비움. 셸·쓰기·웹·MCP 실행 이벤트 없음.
+작업 sessions/phase0b-codex-read50k-dexbt_z_/01/work. 원본 ~/phase0b-private/codex/read50k/01/.
+
+실제 Claude 2.1.332 · INCONCLUSIVE · 03:15:08~03:15:10. 1.683초.
+50,000바이트 파일 10개로 총 500,000바이트. 앞선 시험과 같은 Read 전용 설정·프롬프트. 도구 이벤트 0, 대조된 줄 0/9,810, 끝 표식 0/10.
+rate_limit_event: rejected / five_hour, assistant 오류 rate_limit. CLI가 표시한 초기화 예정 2026-11-29 04:30 KST, 실제 해제 미확인. 종료 코드 1, 그룹 비움. 추가 실행·유료 경로 없음.
+작업 sessions/phase0b-claude-read500k-recheck-20261129-hevjtmm2/01/work. 원본 ~/phase0b-private/claude/read500k-recheck-20261129/01/.
+
+sessions/에서 python3 -m unittest discover -s ../tests/phase0a (12/12 PASS), python3 -m unittest discover -s ../server/tests -t ../server (16/16 PASS). git diff --check PASS.

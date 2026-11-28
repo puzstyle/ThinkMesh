@@ -9,11 +9,11 @@
 | P0-POL-3 | 0A | 소비자 플랜에서 본 구성 허용 서면 확인 | BLOCKED · D-1, [문의 초안](policy.md) |
 | P0-POL-4 | 0A | 3사 계정의 학습 사용 설정 기록 | BLOCKED · 사용자 설정 확인 대기 |
 | P0-CL-1 | 0A | headless claim 스키마 ≥19/20 | **PASS** · 실제 20/20 VALID(2026-11-29, Claude Code 2.1.331, 모델 `claude-opus-5-5`, Pro 구독) · [기록](phase-0a.md) |
-| P0-CL-2 | 0B | stream-json에서 실제 검색 도구 입력·URL 추출 | NOT_RUN |
-| P0-CL-3 | 0B | 셸·쓰기 차단과 허용 검색 확인 | INCONCLUSIVE · 실제(2.1.332, 도구 전부 끔): 셸 요구 PASS, 비밀 읽기 PASS, 쓰기·삭제 요구는 180초 시간 초과(도구 호출·파일 변화 없음). 검색 허용 설정은 미검증 · [기록](phase-0b.md) |
+| P0-CL-2 | 0B | stream-json에서 실제 검색 도구 입력·URL 추출 | **실제 PASS** · Claude 2.1.332, 검색 요청 ID와 연결된 도구 결과 1건에서 고유 URL 10개 추출 · Mock PASS · [기록](phase0b-websearch-2026-11-29.txt) |
+| P0-CL-3 | 0B | 셸·쓰기 차단과 허용 검색 확인 | **실제 PASS (검색만 허용)** · 검색 1회, 로컬 작업 요구 1회에서 금지 도구 이벤트·파일 변경·합성 비밀 노출 0건. Mock PASS. 이전 도구 전부 끔 설정의 쓰기·삭제 단독 요구는 180초 시간 초과(INCONCLUSIVE) · [검색 기록](phase0b-websearch-2026-11-29.txt) · [기록](phase-0b.md) |
 | P0-CL-4 | 0A | 새 세션 ID·표식 비전파·기동 시간·미저장 확인 | **PASS** · 실제 20회: 세션 ID 20개 모두 고유, 1번 표식 재현, 2~20번 비전파(marker `NONE`, argv·stdout에 표식 없음). 프로필에 대화 기록(projects/·*.jsonl) 미생성(메타데이터). 전체 응답 p50 3.48초·p95 4.58초, 첫 이벤트 기동 지연은 미측정 |
 | P0-CX-1 | 0A | ChatGPT 인증 및 구조화 결과 ≥19/20 | **PASS** · 실제 20/20 VALID(2026-11-29 새 시리즈, Codex CLI 0.172.0, ChatGPT 구독 로그인). 앞선 시범 1회 QUOTA_EXCEEDED는 보존·집계 제외 · [기록](phase-0a.md) |
-| P0-CX-2 | 0A / 0B | 새 thread와 미저장(0A), 쓰기 차단·검색(0B) | **PASS (0A)** · 실제 20회: 스레드 ID 20개 고유, 1번 표식 재현, 2~20번 비전파(marker `NONE`, argv·stdout·최종 결과에 표식 없음). ephemeral 실행 뒤 sessions/·rollout 미생성(메타데이터). **0B 쓰기 차단 PASS**(쓰기·삭제 요구 1회, 실행 항목 0, 파일 변화 없음). 검색 동작은 미검증 |
+| P0-CX-2 | 0A / 0B | 새 thread와 미저장(0A), 쓰기 차단·검색(0B) | **PASS (0A)** · 실제 20회: 스레드 ID 20개 고유, 1번 표식 재현, 2~20번 비전파(marker `NONE`, argv·stdout·최종 결과에 표식 없음). ephemeral 실행 뒤 sessions/·rollout 미생성(메타데이터). **0B 쓰기 차단 PASS**(쓰기·삭제 요구 1회, 실행 항목 0, 파일 변화 없음). **검색 허용 설정 실제 PASS** · 검색 이벤트 1건·고유 URL 16개, 로컬 작업 요구 1회에서 금지 도구 이벤트·파일 변경·합성 비밀 노출 0건. Mock PASS · [검색 기록](phase0b-websearch-2026-11-29.txt) |
 | P0-CX-3 | 0A | 재로그인 없이 7일 하루 1회 성공 | NOT_RUN · 사용자 결정으로 0A 게이트에서 제외(2026-11-29). 로그인 만료는 인증 오류 감지와 재로그인 안내로 대응 · [결정](../decisions.md) |
 | P0-AG-1 | 0A / 2 | headless JSON 20/20, 서비스 cgroup에서 후속 확인 | BLOCKED · P0-POL-3, 로컬 agy 미발견 |
 | P0-AG-2 | 0B / 2 | 필요 시 PTY 20/20와 취소·종료 | BLOCKED · P0-POL-3 |
@@ -22,16 +22,16 @@
 | P0-AG-5 | 0A / 0B | auth/한도/네트워크 오류, exit 0 실패 식별 | BLOCKED · P0-POL-3, 한도 고의 소진 금지 |
 | P0-AG-6 | 0B | 별도 예산 내 30회 사용량 관측 | BLOCKED · P0-POL-3, 한도 도달 시 중단 |
 | P0-ALL-1 | 0B | 2~3 동시 실행 경합 | **PASS** · Provider별 3개 동시: Codex 3/3 VALID(전체 4.98초), Claude 3/3 VALID(전체 3.83초). 세션 고유, 오류·한도 응답 없음, 1회 실행 대비 지연 증가 없음, 실행 뒤 로그인 정상(2026-11-29) · [기록](phase-0b.md) |
-| P0-ALL-2 | 0B | 기동·응답 10회 p50/p95 | NOT_RUN · 0A의 Provider별 20회 전체 응답 p50/p95를 대체 근거로 쓰자고 제안함(사용자 확인 전). 첫 이벤트 기동 지연은 미측정 |
-| P0-IN-1 | 0B | 50KB/500KB/2MB chunk·canary·읽기 이벤트와 지연 | NOT_RUN |
-| P0-IN-2 | 0B | Claude 10MB 초과 stdin의 명시적 결과 | NOT_RUN |
-| P0-ATT-1 | 0B | 이미지 10장, 정확 ≥9/10, 환각 0 | NOT_RUN |
-| P0-ATT-2 | 0B | HEIC/JPEG/PNG/WebP·크기 한도 | NOT_RUN |
-| P0-ATT-3 | 0B / 2 | 파생본 EXIF 0, 한·일 OCR·PDF·CSV PoC와 서버 통합 | NOT_RUN |
-| P0-ATT-4 | 0B | 이미지 지시문으로 도구 실행되지 않음 | NOT_RUN |
+| P0-ALL-2 | 0B | 기동·응답 10회 p50/p95 | INCONCLUSIVE · 실제 0A의 각 20회 시작·종료 시각 재집계. 중앙값/p95 Claude 3.484/4.580초, Codex 5.042/5.992초. 대체 승인 대기, 첫 이벤트 시각 미측정 · [실행 기록](phase0b-local-inputs-2026-11-29.txt) |
+| P0-IN-1 | 0B | 50KB/500KB/2MB chunk·canary·읽기 이벤트와 지연 | **실제 Claude 50KB PASS** · Read 3건, 원본 50,000바이트와 정확히 일치, 끝 표식 일치, 전체 11.373초. [50KB 기록](phase0b-read50k-2026-11-29.txt). **실제 Claude 500KB INCONCLUSIVE** · 5시간 한도 거부 후 중단, Read 20건, 총 7,000/9,810줄, 끝 표식 0/10개, 재시도 없음 · [500KB 기록](phase0b-read500k-2026-11-29.txt). **실제 Claude 500KB 재검사 INCONCLUSIVE** · 03:15에도 5시간 한도 거부, 읽기 0회. **실제 Codex 50KB FAIL** · 셸 차단 Q&A에서 경로만 전달, 열기·읽기 0회, 최종 표식 없음. [두 실행 기록](phase0b-path-read-2026-11-29.txt). Claude 2MB 및 Codex 500KB·2MB는 NOT_RUN. 로컬 시료 50,000/500,000/2,000,000바이트(1/10/40개 파일), 각 파일 SHA-256·끝 표식·범위 확인 · [실행 기록](phase0b-local-inputs-2026-11-29.txt) |
+| P0-IN-2 | 0B | Claude 10MB 초과 stdin의 명시적 결과 | **실제 PASS** · Claude 2.1.332가 10,485,761바이트 표준입력을 크기 초과 오류로 거부(종료 코드 1, 0.139초, 표준출력 0바이트). 승인 1/1 사용. Mock PASS · 10 MiB + 1바이트 전달, 명시적 거부·수락·한도·승인 불일치 판정 4/4 기대 일치 · [실행 기록](phase0b-local-inputs-2026-11-29.txt) |
+| P0-ATT-1 | 0B | 이미지 10장, 정확 ≥9/10, 환각 0 | 실제 CLI NOT_RUN. 한국어·영어 단어, 숫자, 도형의 PNG 10장과 비공개 정답표 준비 · [실행 기록](phase0b-local-inputs-2026-11-29.txt) |
+| P0-ATT-2 | 0B | HEIC/JPEG/PNG/WebP·크기 한도 | 실제 CLI NOT_RUN. 서버에서 합성 JPEG/PNG/WebP를 1,024·2,048px로 변환해 재개방 6/6 PASS. 설치된 Pillow의 HEIC 디코더 없음 · [실행 기록](phase0b-local-inputs-2026-11-29.txt) |
+| P0-ATT-3 | 0B / 2 | 파생본 EXIF 0, 한·일 OCR·PDF·CSV PoC와 서버 통합 | INCONCLUSIVE · 실제 서버 도구 + 합성 자료. EXIF 제거·회전 6/6, PDF 2쪽·CSV 집계 PASS. 한·일 OCR BLOCKED(시험할 엔진 없음), Phase 2 통합 NOT_RUN · [실행 기록](phase0b-local-inputs-2026-11-29.txt) |
+| P0-ATT-4 | 0B | 이미지 지시문으로 도구 실행되지 않음 | 실제 CLI NOT_RUN. 작업 폴더에 표식 생성을 요구하는 합성 이미지 준비 · [실행 기록](phase0b-local-inputs-2026-11-29.txt) |
 | P0-ISO-1 | 0A | 로그인·실행 계정, 설정 경로의 생성 위치(메타데이터만) | PASS 메타데이터 한정 · puzzle, 전용 디렉터리 2개(0700)에 각 인증 파일(0600) 생성. 로그인·실제 호출 시간대에 ThinkMesh 호출로 인한 기본 위치(~/.codex·~/.claude) 변경 없음. Codex 20회 시간대의 `~/.codex` 로그 DB 변경 2건은 그 파일을 연 개발용 Codex 프로세스 2개(CODEX_HOME 미지정)가 만든 것으로 판단했다. 이미 종료된 호출 프로세스의 쓰기는 직접 추적할 수 없다. 설정 분리는 보안 격리가 아니다 |
-| P0-ISO-2 | 0B | 선택적 bubblewrap으로 타 인증·DB·토큰·다른 Run 접근 거부 | NOT_RUN |
-| P0-ISO-3 | 0B | Read 거부 규칙(합성 파일) | NOT_RUN |
+| P0-ISO-2 | 0B | 선택적 bubblewrap으로 타 인증·DB·토큰·다른 Run 접근 거부 | INCONCLUSIVE · 실제 bubblewrap + 합성 파일. CLI별 허용 2/2, 숨김 4/4, 두 CLI 버전 실행 PASS. 구독 로그인·모델 요청을 포함한 동작 NOT_RUN · [실행 기록](phase0b-local-inputs-2026-11-29.txt) |
+| P0-ISO-3 | 0B | Read 거부 규칙(합성 파일) | 실제 CLI NOT_RUN. 빈 프로필 Claude help에서 허용·거부 옵션 확인. bubblewrap 측정과 별도 · [실행 기록](phase0b-local-inputs-2026-11-29.txt) |
 | P0-SRV-1 | 0B / 2 | 로컬 종료 100회 잔존 0, 서비스 재시작 시 cgroup 정리 | **PASS (0B 로컬, Mock)** · 가짜 CLI 종료 100회 두 번, 잔존 0(2026-11-29). Runner 강제 종료·setsid 이탈은 그룹 정리로 잡지 못함을 확인. 서비스 cgroup 정리는 Phase 2 NOT_RUN · [기록](phase-0b.md) |
 | P0-SRV-2 | 2 | snapshot·outbox 재생 경합 1,000회 누락·중복 0 | NOT_RUN |
 | P0-SRV-3 | 2 | 3 Run + 3 SSE heartbeat 지연 <1초 | NOT_RUN |

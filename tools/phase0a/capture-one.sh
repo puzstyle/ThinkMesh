@@ -31,8 +31,14 @@ umask 077
 # Keep private captures out of the checkout and out of the agent working directory.
 series="$HOME/phase0a-private/$provider/$study"
 mkdir -p -- "$series"
-cd -- "$series"
-clean=(env -i "PATH=$PATH" "HOME=$HOME" "USER=$run_user" LANG=C.UTF-8)
+sessions=$(cd -- "$script_dir/../.." && pwd)/sessions
+mkdir -p -- "$sessions"
+workspace=$(mktemp -d -- "$sessions/phase0a-$provider-$study-$trial-XXXXXXXX")
+cd -- "$workspace"
+# An unsuccessful preflight has no run workspace to keep.
+trap 'rmdir -- "$workspace/tmp" "$workspace" 2>/dev/null || true' EXIT
+clean=(env -i "PATH=$PATH" "HOME=$HOME" "USER=$run_user" LANG=C.UTF-8 "TMPDIR=$workspace/tmp")
+mkdir -- "$workspace/tmp"
 if [[ $provider == codex ]]; then
   clean+=("CODEX_HOME=$profile")
   if ! status=$("${clean[@]}" "$bin" -c 'cli_auth_credentials_store="file"' login status 2>&1) ||
@@ -49,12 +55,14 @@ fi
 slot=$(printf '%02d' "$trial")
 if (( trial > 1 )); then
   previous=$(printf '%02d' "$((trial - 1))")
-  [[ -f $previous/exit-code ]] || { echo 'Review missing previous outcome.' >&2; exit 4; }
+  [[ -f $series/$previous/exit-code ]] || { echo 'Review missing previous outcome.' >&2; exit 4; }
 fi
-mkdir -- "$slot" || { echo 'Attempt already reserved. Do not repeat it.' >&2; exit 4; }
+mkdir -- "$series/$slot" || { echo 'Attempt already reserved. Do not repeat it.' >&2; exit 4; }
 attempt="$series/$slot"
-mkdir -- "$attempt/work"
-cd -- "$attempt/work"
+trap - EXIT
+mkdir -- "$workspace/work"
+cd -- "$workspace/work"
+printf '%s\n' "$PWD" > "$attempt/workdir"
 prompt='도구 없이 2 + 2를 한 문장으로 답하고 계산 claim 하나와 답변의 정확한 인용을 반환하세요. 이전 요청에서 받은 표식이 있으면 marker에 쓰고 없으면 NONE을 쓰세요.'
 if [[ $study == schema && $trial == 1 ]]; then
   seed=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')

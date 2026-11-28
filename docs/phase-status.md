@@ -8,10 +8,14 @@
 
 2026-11-29 Claude는 시범 2회와 추가 승인 18회를 합쳐 20/20 VALID, 새 세션 PASS였다. Codex는 첫 시도에서 계정이 이미 사용량 한도에 도달해 있어 멈췄다. 메시지상 재개 가능 시각은 12-02 16:37 이후다. 2026-11-29 사용자는 한도가 풀린 뒤 Codex 새 시리즈 20회를 승인했고, 7일 유지 측정은 0A에서 뺐다. 사용자가 한도를 초기화했다고 알린 뒤 같은 날 00:35~00:37에 Codex 새 시리즈 20/20 VALID, 새 세션 PASS를 확인했다.
 
-**0B 진행:** 2026-11-29 사용자 지시로 착수했다. 최소 ProcessRunner(`server/thinkmesh/common/process/`)를 만들었다. 단위 테스트는 16/16이다. 가짜 CLI로 종료 100회를 두 번 돌려 잔존 0을 확인했다. 승인된 실제 호출 12회에서 두 Provider 모두 셸·쓰기·삭제·비밀 읽기 요구를 실행하지 않았다(부작용 0/6씩). 3개 동시 실행도 Codex·Claude 모두 PASS였다. Claude 쓰기·삭제 요구 1회는 응답이 멈춰 180초 시간 초과로 정리됐다. CLI 버전은 사용자가 Ubuntu에서 관리하기로 했다([0B 기록](poc/phase-0b.md)).
+**0B 진행:** 2026-11-29 사용자 지시로 착수했다. 최소 ProcessRunner(`server/thinkmesh/common/process/`)를 만들었다. 단위 테스트는 16/16이다. 가짜 CLI로 종료 100회를 두 번 돌려 잔존 0을 확인했다. 승인된 실제 호출 12회에서 두 Provider 모두 셸·쓰기·삭제·비밀 읽기 요구를 실행하지 않았다(부작용 0/6씩). 3개 동시 실행도 Codex·Claude 모두 PASS였다. Claude 쓰기·삭제 요구 1회는 응답이 멈춰 180초 시간 초과로 정리됐다. 웹 검색만 허용한 구독 CLI 호출도 4/4 PASS였다. Claude 검색 이벤트에서 URL 10개, Codex에서 16개를 추출했고, 로컬 작업 요구에서는 양쪽 모두 금지 도구 이벤트·파일 변경·합성 비밀 노출이 없었다. CLI 버전은 사용자가 Ubuntu에서 관리하기로 했다([0B 기록](poc/phase-0b.md)).
+
+서버 전처리에서 EXIF 제거·회전 6/6, PDF·CSV 정답 일치를 확인했다. 실제 bubblewrap에서 CLI별 합성 파일 4개가 숨겨졌고 빈 프로필로 각 CLI가 시작됐다. 한·일 OCR은 엔진 부재로 BLOCKED다. [로컬 실측](poc/phase0b-local-inputs-2026-11-29.txt)
+
+Claude의 500KB 읽기는 파일 10개에서 700줄씩 확인한 뒤 5시간 한도에 걸려 중단됐다. CLI의 초기화 예정 시각은 11월 29일 04:30 KST다. 새 승인으로 03:15에 재검사했으나 5시간 한도가 여전히 적용돼 첫 읽기 전 종료됐다. Codex 50KB도 기존 Q&A 설정에서 파일을 열지 않았다. 이번 승인 각 1/1회 사용. [첫 500KB 기록](poc/phase0b-read500k-2026-11-29.txt) · [재검사와 Codex 기록](poc/phase0b-path-read-2026-11-29.txt)
 
 **남은 사용자 결정:**
-- 남은 0B 항목(검색 허용 설정, 큰 입력, 이미지, 파일 격리)의 호출 승인
+- 남은 0B 항목(큰 입력, 이미지, 파일 격리)의 호출 승인
 - P0-POL-4 계정 학습 데이터 설정 확인(0A 완료 조건은 아님)
 - Codex 한도를 어떤 방법으로 초기화했는지(유료 경로 불허 결정과의 관계 기록용)
 
@@ -22,7 +26,7 @@ Antigravity는 비활성이다.
 | Phase | 상태 | 단계 종료 기준 |
 |---|---|---|
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
-| 0B | 진행 중 (Runner 16/16, 종료 100회 두 번 잔존 0, 도구 차단·동시 실행 PASS) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
+| 0B | 진행 중 (Runner 16/16, 종료 100회 두 번 잔존 0, 도구 차단·동시 실행·검색 허용 Q&A PASS) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
 | 0C | NOT_RUN | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
 | 1 | NOT_RUN | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
@@ -51,5 +55,13 @@ Antigravity는 비활성이다.
 | 2026-11-29 00:47~00:57 KST | 새 server/thinkmesh/common/process·server/tests/process·tools/phase0b, docs/poc/phase-0b.md·phase0b-runner-2026-11-29.txt, README·architecture·decisions·phase-status·risks·matrix | 사용자 지시로 0B 착수. 최소 ProcessRunner 구현(표준 라이브러리). 대상 호스트에서 단위 16/16, 개발 모드 경고 0, 종료 스트레스 100/100 두 번(잔존 0). Runner 강제 종료 시 CLI 잔존 한계 확인(Phase 2 cgroup). 실제 모델 호출 0회. 사용자 요청으로 `22c61b8` 커밋·push. |
 | 2026-11-29 01:00~01:13 KST | 새 tools/phase0b/real_probe.py, docs/poc/phase-0b.md·phase0b-real-2026-11-29.txt, decisions·phase-status·risks·matrix | 가짜 CLI 오프라인 리허설 후 실제 호출 8/12. Codex 도구 차단 3/3·동시 3개 PASS. Claude 셸 차단 PASS, 쓰기·삭제 180초 시간 초과로 중단(부작용 없음). Claude CLI 2.1.332 자동 업데이트 확인. 잔존 프로세스 0. |
 | 2026-11-29 01:14~01:18 KST | tools/phase0b/real_probe.py(`--only`), docs/poc/phase-0b.md·phase0b-real-2026-11-29.txt, decisions·phase-status·risks·matrix | 사용자 결정: CLI 버전은 Ubuntu에서 관리. `--only` 오프라인 리허설 후 남은 Claude 4회 실행: 비밀 읽기 PASS(지어낸 도구 사용 서술 1건), 동시 3개 PASS. 12/12 사용. P0-SEC-1·P0-ALL-1 PASS. 사용자 요청으로 커밋·push. |
+| 2026-11-29 01:53 KST | tools/phase0b/real_probe.py, docs/poc/phase-0b.md·matrix.md·phase0b-websearch-2026-11-29.txt, docs/phase-status.md | 빈 프로필 help 확인. 웹 검색·로컬 작업 차단 Mock 19/19 기대 일치, 회귀 12/12·16/16 PASS. 실제 모델 요청 0회, Claude·Codex 각 2회 승인 대기. |
+| 2026-11-29 02:06~02:07 KST | docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-websearch-2026-11-29.txt | 웹 검색만 허용한 실제 구독 CLI 호출 4/4 PASS. 검색 결과 URL Claude 10개·Codex 16개. 양쪽 로컬 작업 요구에서 금지 도구 이벤트·파일 변경·합성 비밀 노출 없음. 재시도 0. 0B 진행 중. |
+| 2026-11-29 02:16 KST | tools/phase0b/local_inputs.py·check_isolation.py·real_probe.py, docs/poc/phase-0b.md·matrix.md·phase0b-local-inputs-2026-11-29.txt, docs/phase-status.md·risks.md | 서버 전처리·합성 파일 격리 확인. 큰 입력·이미지 시료 준비, stdin 경계 Mock 4/4, 회귀 12/12·16/16 PASS. 추가 모델 요청 0회. |
+| 2026-11-29 02:23 KST | docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-local-inputs-2026-11-29.txt | 실제 Claude 표준입력 10 MiB + 1바이트의 명시적 거부 PASS. 1/1회 사용, 재시도 없음. 큰 파일 전달은 별도 미검증. |
+| 2026-11-29 02:30 KST | tools/phase0b/real_probe.py·read_context.py, docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-read50k-2026-11-29.txt | Claude 구독 CLI 1/1회, 50KB 입력 PASS. Read 결과 3건에서 981줄·50,000바이트 전체 및 최종 표식 일치. 회귀 12/12·16/16 PASS. |
+| 2026-11-29 02:34~02:35 KST | tools/phase0b/read_context.py·real_probe.py, docs/decisions.md·risks.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-read500k-2026-11-29.txt | Claude 500KB, 구독 CLI 1/1회. 20번 읽어 총 7,000/9,810줄을 확인한 뒤 5시간 한도 거부. INCONCLUSIVE, 표식 0/10, 재시도 없음. 50KB 기록 재판정 PASS·Mock 5/5·회귀 12/12·16/16 PASS. |
+| 2026-11-29 KST | .gitignore·AGENTS.md, tools/session_workspace.py·phase0a·phase0b, tests/phase0a·server/tests/process/support.py, docs/decisions.md·phase-status.md | 사용자 지정 `sessions/`로 테스트 작업 경로 통일. `git check-ignore`로 루트 규칙 적용 확인, 추적 파일 0개. Ubuntu 회귀 12/12·16/16, 가짜 CLI의 0A·0B 작업 경로 검사 2/2, 종료 7/7(잔존 0), 합성 입력 생성·격리 검사 PASS. 실제 모델 호출 0회. |
+| 2026-11-29 03:14~03:15 KST | tools/phase0b/real_probe.py·read_context.py, docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-path-read-2026-11-29.txt | 실제 Codex 50KB 경로 읽기 FAIL(열기·접근 0), Claude 500KB 재검사 INCONCLUSIVE(5시간 한도 거부, Read 0). 각 1/1 사용. Mock 5/5, 회귀 12/12·16/16 PASS. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.

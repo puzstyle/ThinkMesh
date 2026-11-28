@@ -5,6 +5,9 @@ import tempfile
 import uuid
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+from session_workspace import sessions_dir
+
 FAKE = str(Path(__file__).with_name("fake_proc.py").resolve())
 BASE_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
 
@@ -41,4 +44,5 @@ def children_from(stdout):
 
 
 def workdir():
-    return tempfile.mkdtemp(prefix="tm0b-")
+    """Allocate a workspace for a runner test or stress iteration group."""
+    return tempfile.mkdtemp(prefix="phase0b-runner-", dir=sessions_dir())
