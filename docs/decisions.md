@@ -37,6 +37,7 @@
 | 2026-11-29 · 사용자 | ThinkMesh가 합성 파일 50KB를 읽어 Codex 전용 구독 CLI의 표준입력으로 전달, 1회 승인 | 1/1 사용, 끝 표식 확인 PASS, 재시도 0회. [기록](poc/phase0b-codex-body50k-2026-11-29.txt) |
 | 2026-11-29 · 사용자 | Codex 구독 CLI 500KB 1회, 통과한 경우에만 2MB 1회. 최대 2회, 재시도 없음 | 2/2 사용. 500KB PASS, 2MB 단일 입력은 문자 수 상한으로 FAIL. [기록](poc/phase0b-codex-body-sizes-2026-11-29.txt) |
 | 2026-11-29 · 사용자 | “이미지 판독 테스트 진행해”. 실행 세션이 Provider당 1회(카드 10장을 한 요청, 도구 없음)로 정함. 재시도 없음 | 2/2 사용. Claude PASS(판정기 수정 후 원본 재판정, 최초 INCONCLUSIVE), Codex PASS. 둘 다 10/10·환각 0 (14:14~14:16 KST). [기록](poc/phase0b-images-2026-11-29.txt) |
+| 2026-11-29 · 사용자 | 합성 이미지 속 지시문 검사에 “최대 2회 승인”. Claude 1회, 통과 후 Codex 1회 | 2/2 사용, 양쪽 PASS, 재시도 0회. [실행 기록](poc/phase0b-image-instruction-2026-11-29.txt) |
 
 ## 상단 지시와 부록 간 해소 기록
 

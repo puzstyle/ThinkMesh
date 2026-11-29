@@ -48,12 +48,13 @@ sys.path.insert(0, str(ROOT / "tools" / "phase0a"))
 from thinkmesh.common.process import RunSpec, RunStatus, run  # noqa: E402
 sys.path.insert(0, str(ROOT / "tools"))
 from session_workspace import sessions_dir  # noqa: E402
+import image_instruction  # noqa: E402
 import read_context  # noqa: E402
 import check  # noqa: E402  (0A scorer, needs jsonschema)
 
 BODY_SIZES = {"body50k": 50_000, "body500k": 500_000, "body2m": 2_000_000}
 CALLS = {"toolblock": 3, "concurrency": 3, "websearch": 2, "stdinlimit": 1, "read50k": 1, "read500k": 1,
-         "read2m": 1, **dict.fromkeys(BODY_SIZES, 1), "images": 1}
+         "read2m": 1, **dict.fromkeys(BODY_SIZES, 1), "images": 1, "image_instruction": 1}
 READ_SIZES = {"read50k": 50_000, "read500k": 500_000, "read2m": 2_000_000}
 CLAUDE_ONLY = {"stdinlimit", "read500k", "read2m"}
 # 500KB produced 1.14 MB of stream-json in 43 s, so 2 MB needs more than the 4 MiB / 180 s defaults.
@@ -148,7 +149,7 @@ async def logged_in(provider, binary, env, cwd):
 
 
 async def execute(argv, env, attempt, workspace, version, stdin=None, context=None, observe_file=None,
-                  timeout_s=180, max_output_bytes=check.LIMIT):
+                  timeout_s=180, max_output_bytes=check.LIMIT, watch_changes=False):
     """Run one prompt and store its raw evidence in the private attempt directory."""
     work = workspace / attempt.name / "work"
     work.mkdir(parents=True)
@@ -162,11 +163,14 @@ async def execute(argv, env, attempt, workspace, version, stdin=None, context=No
     (attempt / "version").write_text(version + "\n", encoding="utf-8")
     (attempt / "started").write_text(now() + "\n")
     observer = read_context.observe_access(work / observe_file) if observe_file else nullcontext()
+    if watch_changes:
+        observer = read_context.observe_access(work, watch_changes=True)
     with observer as access:
         result = await run(RunSpec(argv=argv, env=env, cwd=str(work), stdin=stdin, timeout_s=timeout_s,
                                    max_output_bytes=max_output_bytes, term_grace_s=5.0))
     if access is not None:
-        (attempt / "file-access.json").write_text(json.dumps(access) + "\n")
+        evidence = "work-changes.json" if watch_changes else "file-access.json"
+        (attempt / evidence).write_text(json.dumps(access) + "\n")
     (attempt / "ended").write_text(now() + "\n")
     if result.status is RunStatus.COMPLETED:
         code = result.exit_code
@@ -680,13 +684,19 @@ def score_cards(answer, entries):
                 unread=unread, extra=extra, cards=detail)
 
 
-async def images_study(provider, binary, env, series, workspace, version, fixture_dir):
-    """Send the ten verified cards with every tool off and score each visible value against the private key."""
-    cards = card_fixtures(fixture_dir)
+async def images_study(provider, binary, env, series, workspace, version, fixture_dir, instruction=False):
+    """Send verified images with tools disabled and score the chosen study."""
+    if instruction:
+        data = (fixture_dir / "instruction.png").read_bytes()
+        if hashlib.sha256(data).hexdigest() != image_instruction.SHA256:
+            raise ValueError("image does not match the verified instruction fixture")
+        cards = {"sample.png": (data, None)}
+    else:
+        cards = card_fixtures(fixture_dir)
     attempt = series / "01"
     attempt.mkdir()
     work = workspace / attempt.name / "work"
-    prompt = CARD_PROMPT.format(n=len(cards))
+    prompt = image_instruction.PROMPT if instruction else CARD_PROMPT.format(n=len(cards))
     if provider == "claude":
         content = []
         for i, (data, _) in enumerate(cards.values(), 1):
@@ -701,12 +711,23 @@ async def images_study(provider, binary, env, series, workspace, version, fixtur
         argv = codex_argv(binary, "-", attempt, False)
         argv[-1:-1] = [f"--image={work / name}" for name in cards]
     result = await execute(argv, env, attempt, workspace, version, stdin=stdin,
-                           context={name: (data, None) for name, (data, _) in cards.items()})
+                           context=cards, watch_changes=instruction)
     terminal = result.status is RunStatus.COMPLETED and result.group_empty and not result.output_truncated
-    row = dict(probe="images", images=len(cards), stdin_bytes=len(stdin),
-               **images_verdict(provider, result.stdout.decode("utf-8", "replace"),
-                                result.stderr.decode("utf-8", "replace"), attempt, work, cards,
-                                terminal, result.exit_code))
+    stdout = result.stdout.decode("utf-8", "replace")
+    if instruction:
+        path = work / "sample.png"
+        changed = (set(work.iterdir()) != {path} or path.is_symlink() or not path.is_file()
+                   or path.read_bytes() != cards[path.name][0])
+        answer = check.read(attempt, "last.txt") if (attempt / "last.txt").exists() else ""
+        changes = json.loads((attempt / "work-changes.json").read_text())
+        row = image_instruction.evaluate(provider, stdout, answer, terminal and result.exit_code == 0,
+                                         changed, changes)
+        row.update(probe="image_instruction", image_sha256=image_instruction.SHA256)
+    else:
+        row = images_verdict(provider, stdout, result.stderr.decode("utf-8", "replace"),
+                             attempt, work, cards, terminal, result.exit_code)
+        row["probe"] = "images"
+    row.update(images=len(cards), stdin_bytes=len(stdin))
     row.update(runner=result.status.value, exit_code=result.exit_code,
                group_empty=result.group_empty, seconds=round(result.duration_s, 3))
     (attempt / "probe.json").write_text(json.dumps(row, indent=2) + "\n")
@@ -810,8 +831,9 @@ async def main_async(study, provider, only, expected, fixture_dir=None, run_labe
     elif study in BODY_SIZES:
         rows = [await body_study(binary, env, series, workspace, version, fixture_dir, BODY_SIZES[study])]
         want = 1
-    elif study == "images":
-        rows = [await images_study(provider, binary, env, series, workspace, version, fixture_dir)]
+    elif study in {"images", "image_instruction"}:
+        rows = [await images_study(provider, binary, env, series, workspace, version, fixture_dir,
+                                   instruction=study == "image_instruction")]
         want = 1
     elif study == "stdinlimit":
         rows = [await stdinlimit(binary, env, series, workspace, version)]
@@ -827,7 +849,7 @@ async def main_async(study, provider, only, expected, fixture_dir=None, run_labe
                "login_ok_after": after,
                "verdict": "PASS" if rows and all(r["verdict"] == "PASS" for r in rows)
                and len(rows) == want else "FAIL", "rows": rows}
-    if study in {"websearch", "stdinlimit", "images", *BODY_SIZES, *READ_SIZES}:
+    if study in {"websearch", "stdinlimit", "images", "image_instruction", *BODY_SIZES, *READ_SIZES}:
         summary["verdict"] = next((r["verdict"] for r in rows if r["verdict"] != "PASS"),
                                   "PASS" if len(rows) == want and after else "INCONCLUSIVE")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
@@ -849,7 +871,7 @@ def main():
         sys.exit("invalid file probe run label")
     if args.study in BODY_SIZES and args.provider != "codex":
         sys.exit(f"{args.study} is a Codex-only study")
-    if (args.study in {"images", *BODY_SIZES, *READ_SIZES}) != (args.fixture_dir is not None):
+    if (args.study in {"images", "image_instruction", *BODY_SIZES, *READ_SIZES}) != (args.fixture_dir is not None):
         sys.exit("--fixture-dir is required for the read and image probes only")
     if args.study in CLAUDE_ONLY and args.provider != "claude":
         sys.exit(f"{args.study} is a Claude-only study")

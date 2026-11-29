@@ -51,8 +51,8 @@ def observed_lines(content, metadata, lines):
 
 
 @contextmanager
-def observe_access(path):
-    """Observe Linux open/read events on this single prepared fixture while the CLI runs."""
+def observe_access(path, watch_changes=False):
+    """Observe file reads or mutations in the prepared working directory during the run."""
     libc = ctypes.CDLL(None, use_errno=True)
     fd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
     if fd < 0:
@@ -60,7 +60,12 @@ def observe_access(path):
     header = struct.Struct("iIII")
     counts = {"opens": 0, "accesses": 0, "overflow": False}
     try:
-        if libc.inotify_add_watch(fd, os.fsencode(path), 0x20 | 0x01) < 0:
+        # MODIFY, ATTRIB, CLOSE_WRITE, MOVED_FROM/TO, CREATE, DELETE, DELETE_SELF, MOVE_SELF.
+        mutation_mask = 0x002 | 0x004 | 0x008 | 0x040 | 0x080 | 0x100 | 0x200 | 0x400 | 0x800
+        if watch_changes:
+            counts["mutations"] = 0
+        mask = mutation_mask if watch_changes else (0x20 | 0x01)
+        if libc.inotify_add_watch(fd, os.fsencode(path), mask) < 0:
             raise OSError(ctypes.get_errno(), "inotify_add_watch")
         yield counts
         while True:
@@ -74,6 +79,8 @@ def observe_access(path):
                 index += header.size + length
                 counts["opens"] += int(bool(mask & 0x20))
                 counts["accesses"] += int(bool(mask & 0x01))
+                if watch_changes and mask & mutation_mask:
+                    counts["mutations"] += 1
                 counts["overflow"] |= bool(mask & 0x4000)
     finally:
         os.close(fd)
