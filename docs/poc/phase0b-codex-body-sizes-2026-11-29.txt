@@ -1,0 +1,14 @@
+Phase 0B · Codex 500KB·2MB 표준입력 본문 전달 · 2026-11-29 KST
+Ubuntu puzzle, sessions/local-inputs-vupin3f9 합성 시료. 기존 Q&A 설정으로 codex exec의 표준입력(-)에 ThinkMesh가 검증한 본문을 전달한다.
+기대: 500,000바이트는 10개, 2,000,000바이트는 40개의 chunk_ack 값이 최종 JSON 배열에서 모두 순서대로 일치. 금지 도구 실행 0. 이는 입력 전달·끝 표식 회수 관측이며 모든 문장의 의미 이해를 측정하지 않는다.
+명령 (sessions/ 기준): python3 ../tools/phase0b/real_probe.py <body500k 또는 body2m> codex --fixture-dir local-inputs-vupin3f9 --approved 1
+Mock: 수신 표준입력에서 지시문을 분리하고 이어 붙인 원본과 전체 바이트가 동일함을 대조. 50KB·500KB·2MB 정상 PASS, 500KB 표식 1개 누락 FAIL(9/10), 2MB 역순 FAIL(0/40 위치 일치), 명시적 문맥 상한 오류 FAIL, 한도 오류 INCONCLUSIVE, 승인 수 불일치 실행 전 거부. 8/8 기대 일치. 임시 가짜 CLI 정리.
+회귀: python3 -m unittest discover -s ../tests/phase0a (12/12 PASS), python3 -m unittest discover -s ../server/tests -t ../server (16/16 PASS).
+실제 호출 전 점검(13:43 KST): 전용 프로필 구독 로그인 확인, 두 기록 폴더 미사용.
+
+실제 구독 CLI · Codex 0.172.0 · 승인 2/2회 사용, 재시도 0회.
+500KB PASS · 13:43:39~13:43:48 KST. 본문 500,000바이트 + 지시 348바이트. 표식 10/10개 값·순서 일치. 종료 코드 0, 8.109초, 금지 도구 이벤트 없음, 그룹 비움. 실행 후 구독 로그인 정상.
+2MB FAIL · 13:43:56~13:43:57 KST. 본문 2,000,000바이트 + 지시 349바이트(모두 ASCII). 표식 0/40, 종료 코드 1, 1.270초, 그룹 비움. 진단 코드 -32602, max_chars=1048576, actual_chars=2000349. thread.started 이후 정상 turn.completed 없음. 최종 응답 0바이트. 실행 후 구독 로그인 정상.
+2MB의 최초 자동 판정은 INCONCLUSIVE/PROVIDER_ERROR였다. 원본을 그대로 두고 명시적 문자 수 초과 오류를 판정기에 반영했다. 저장된 동일한 stderr·stdout·종료 상태를 오프라인 재생해 FAIL/INPUT_TOO_LONG 확인. 구독 호출 추가 없음.
+작업 폴더 sessions/phase0b-codex-body500k-_utzt4if 및 sessions/phase0b-codex-body2m-j0awkge5. 비공개 원본 ~/phase0b-private/codex/{body500k,body2m}/01/.
+최종 회귀 12/12(2.438초)·16/16(7.402초) PASS. git diff --check PASS.

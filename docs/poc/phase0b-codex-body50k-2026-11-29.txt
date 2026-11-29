@@ -1,0 +1,10 @@
+Phase 0B · Codex 파일 본문 표준입력 전달 · 2026-11-29 KST
+Ubuntu puzzle, codex-cli 0.172.0, ThinkMesh 전용 구독 로그인 확인.
+sessions/에서 python3 ../tools/phase0b/real_probe.py body50k codex --fixture-dir local-inputs-vupin3f9 --approved 1
+기대: ThinkMesh가 합성 파일 50,000바이트를 검증하고 원본 바이트를 그대로 Codex 표준입력에 전달, Codex가 끝 표식을 반환. 이전 경로 전달 실패 원본과 SHA-256 일치.
+기존 Q&A 설정 유지: --sandbox read-only --ephemeral, 셸·unified_exec·hooks·plugins·웹 검색 비활성. codex exec의 마지막 인자는 -. 작업 폴더에는 시료를 복사하지 않음.
+Mock: 수신 stdin에서 지시와 본문을 분리해 원본 50,000바이트와 정확히 대조. 정상 PASS, 잘못된 표식 FAIL, 도구 이벤트 FAIL, 한도 오류 INCONCLUSIVE, 승인 수 불일치 사전 거부. 5/5 기대 일치. 임시 CLI 삭제 확인.
+실제 PASS: 13:30:29~13:30:33 KST, 4.684초. 지시 280 + 본문 50,000 = 표준입력 50,280바이트. 최종 context_ack 일치. 실행 도구 이벤트 없음. 종료 코드 0, 그룹 비움, 종료 후 구독 로그인 정상. 구독 CLI 1/1회 사용, 재시도 0회.
+측정 범위: ThinkMesh가 구성한 본문과 끝 표식 반환. 모델이 모든 문장을 이해했는지는 미측정. Codex 500KB·2MB 미실행.
+작업 sessions/phase0b-codex-body50k-11wkbyd0/01/work. 비공개 원본 ~/phase0b-private/codex/body50k/01/.
+회귀: sessions/에서 python3 -m unittest discover -s ../tests/phase0a (12/12 PASS), python3 -m unittest discover -s ../server/tests -t ../server (16/16 PASS), git diff --check PASS.

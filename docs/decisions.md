@@ -33,6 +33,9 @@
 | 2026-11-29 · 사용자 | Claude 전용 구독 CLI 500KB 읽기 1회 승인 | 1/1 사용. 5시간 한도 거부로 중단, INCONCLUSIVE. 재시도 미승인. [실행 기록](poc/phase0b-read500k-2026-11-29.txt) |
 | 2026-11-29 · 사용자 | Claude 500KB 재검사 1회 및 Codex 50KB 1회. 초기화 예정 시각 전에도 지금 진행하라는 추가 지시 | 각 1/1 사용. Codex 파일 미열람 FAIL, Claude 한도 거부 INCONCLUSIVE. 추가 호출 없음. [실행 기록](poc/phase0b-path-read-2026-11-29.txt) |
 | 2026-11-29 · 사용자 | “Claude 500KB 다시 시도해봐”로 Claude 전용 구독 CLI 500KB 읽기 1회, 재시도 없음 | 1/1 사용, PASS(12:29~12:30 KST). 9,810/9,810줄·끝 표식 10/10, 한도 경고 없음. [실행 기록](poc/phase0b-read500k-retry-2026-11-29.txt) |
+| 2026-11-29 · 사용자 | “Claude 2MB도 시도해봐”로 Claude 전용 구독 CLI 2MB 읽기 1회, 재시도 없음 | 1/1 사용, PASS(12:46~12:51 KST). 39,240/39,240줄·끝 표식 40/40, 한도 경고 없음. [실행 기록](poc/phase0b-read2m-2026-11-29.txt) |
+| 2026-11-29 · 사용자 | ThinkMesh가 합성 파일 50KB를 읽어 Codex 전용 구독 CLI의 표준입력으로 전달, 1회 승인 | 1/1 사용, 끝 표식 확인 PASS, 재시도 0회. [기록](poc/phase0b-codex-body50k-2026-11-29.txt) |
+| 2026-11-29 · 사용자 | Codex 구독 CLI 500KB 1회, 통과한 경우에만 2MB 1회. 최대 2회, 재시도 없음 | 2/2 사용. 500KB PASS, 2MB 단일 입력은 문자 수 상한으로 FAIL. [기록](poc/phase0b-codex-body-sizes-2026-11-29.txt) |
 
 ## 상단 지시와 부록 간 해소 기록
 
