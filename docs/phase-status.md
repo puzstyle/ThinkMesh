@@ -12,10 +12,11 @@
 
 서버 전처리에서 EXIF 제거·회전 6/6, PDF·CSV 정답 일치를 확인했다. 실제 bubblewrap에서 CLI별 합성 파일 4개가 숨겨졌고 빈 프로필로 각 CLI가 시작됐다. 한·일 OCR은 엔진 부재로 BLOCKED다. [로컬 실측](poc/phase0b-local-inputs-2026-11-29.txt)
 
-Claude의 500KB 읽기는 파일 10개에서 700줄씩 확인한 뒤 5시간 한도에 걸려 중단됐다. CLI의 초기화 예정 시각은 11월 29일 04:30 KST다. 새 승인으로 03:15에 재검사했으나 5시간 한도가 여전히 적용돼 첫 읽기 전 종료됐다. Codex 50KB도 기존 Q&A 설정에서 파일을 열지 않았다. 이번 승인 각 1/1회 사용. [첫 500KB 기록](poc/phase0b-read500k-2026-11-29.txt) · [재검사와 Codex 기록](poc/phase0b-path-read-2026-11-29.txt)
+Claude의 500KB 읽기는 파일 10개에서 700줄씩 확인한 뒤 5시간 한도에 걸려 중단됐다. CLI의 초기화 예정 시각은 11월 29일 04:30 KST다. 새 승인으로 03:15에 재검사했으나 5시간 한도가 여전히 적용돼 첫 읽기 전 종료됐다. Codex 50KB도 기존 Q&A 설정에서 파일을 열지 않았다. 이번 승인 각 1/1회 사용. 12:29에 승인 1회로 Claude 500KB를 다시 시도해 10개 파일 9,810줄과 끝 표식 10/10을 모두 확인했다(PASS, 42.7초, 한도 경고 없음). [첫 500KB 기록](poc/phase0b-read500k-2026-11-29.txt) · [재검사와 Codex 기록](poc/phase0b-path-read-2026-11-29.txt) · [재시도 기록](poc/phase0b-read500k-retry-2026-11-29.txt)
 
 **남은 사용자 결정:**
 - 남은 0B 항목(큰 입력, 이미지, 파일 격리)의 호출 승인
+- Codex에 큰 파일을 전달하는 방식(셸을 끈 현재 Q&A 설정에서는 파일을 열지 않음)
 - P0-POL-4 계정 학습 데이터 설정 확인(0A 완료 조건은 아님)
 - Codex 한도를 어떤 방법으로 초기화했는지(유료 경로 불허 결정과의 관계 기록용)
 
@@ -26,7 +27,7 @@ Antigravity는 비활성이다.
 | Phase | 상태 | 단계 종료 기준 |
 |---|---|---|
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
-| 0B | 진행 중 (Runner 16/16, 종료 100회 두 번 잔존 0, 도구 차단·동시 실행·검색 허용 Q&A PASS) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
+| 0B | 진행 중 (Runner 16/16, 종료 100회 두 번 잔존 0, 도구 차단·동시 실행·검색 허용 Q&A·Claude 500KB 읽기 PASS) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
 | 0C | NOT_RUN | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
 | 1 | NOT_RUN | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
@@ -64,5 +65,6 @@ Antigravity는 비활성이다.
 | 2026-11-29 KST | .gitignore·AGENTS.md, tools/session_workspace.py·phase0a·phase0b, tests/phase0a·server/tests/process/support.py, docs/decisions.md·phase-status.md | 사용자 지정 `sessions/`로 테스트 작업 경로 통일. `git check-ignore`로 루트 규칙 적용 확인, 추적 파일 0개. Ubuntu 회귀 12/12·16/16, 가짜 CLI의 0A·0B 작업 경로 검사 2/2, 종료 7/7(잔존 0), 합성 입력 생성·격리 검사 PASS. 실제 모델 호출 0회. |
 | 2026-11-29 03:14~03:15 KST | tools/phase0b/real_probe.py·read_context.py, docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-path-read-2026-11-29.txt | 실제 Codex 50KB 경로 읽기 FAIL(열기·접근 0), Claude 500KB 재검사 INCONCLUSIVE(5시간 한도 거부, Read 0). 각 1/1 사용. Mock 5/5, 회귀 12/12·16/16 PASS. |
 | 2026-11-29 KST | docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-local-inputs-2026-11-29.txt | 사용자 결정으로 0A의 CLI별 20회 응답 시간을 0B에 재사용. 전체 응답 시간 PASS, 첫 이벤트 기동 시간 NOT_RUN. 추가 모델 호출 0회. |
+| 2026-11-29 12:29~12:30 KST | docs/decisions.md·phase-status.md·risks.md, docs/poc/phase-0b.md·matrix.md, 새 docs/poc/phase0b-read500k-retry-2026-11-29.txt | Windows 개발 PC 세션이 SSH로 실행. 사전 회귀 12/12·16/16 PASS. 사용자 승인 Claude 500KB 재시도 1/1회 PASS: Read 30건, 9,810/9,810줄, 끝 표식 10/10, 42.652초, 5시간 한도 이벤트 모두 허용, 잔존 프로세스 0, 재시도 0회. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.

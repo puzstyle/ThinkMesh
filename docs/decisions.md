@@ -32,6 +32,7 @@
 | 2026-11-29 · 사용자 | 이전 제안에 “검사해”로 Claude 전용 구독 CLI 50KB 읽기 1회 승인 | 1/1 사용, 재시도 0회, 50KB PASS. [실행 기록](poc/phase0b-read50k-2026-11-29.txt) |
 | 2026-11-29 · 사용자 | Claude 전용 구독 CLI 500KB 읽기 1회 승인 | 1/1 사용. 5시간 한도 거부로 중단, INCONCLUSIVE. 재시도 미승인. [실행 기록](poc/phase0b-read500k-2026-11-29.txt) |
 | 2026-11-29 · 사용자 | Claude 500KB 재검사 1회 및 Codex 50KB 1회. 초기화 예정 시각 전에도 지금 진행하라는 추가 지시 | 각 1/1 사용. Codex 파일 미열람 FAIL, Claude 한도 거부 INCONCLUSIVE. 추가 호출 없음. [실행 기록](poc/phase0b-path-read-2026-11-29.txt) |
+| 2026-11-29 · 사용자 | “Claude 500KB 다시 시도해봐”로 Claude 전용 구독 CLI 500KB 읽기 1회, 재시도 없음 | 1/1 사용, PASS(12:29~12:30 KST). 9,810/9,810줄·끝 표식 10/10, 한도 경고 없음. [실행 기록](poc/phase0b-read500k-retry-2026-11-29.txt) |
 
 ## 상단 지시와 부록 간 해소 기록
 
