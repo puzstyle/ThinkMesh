@@ -24,7 +24,7 @@ Claude 2.1.332, Codex 0.172.0 각각 자기 프로필·현재 런 2/2 읽기 PAS
 실제 0A 응답 시간 재집계
 ~/phase0a-private/{claude,codex}/schema/01..20/{started,ended,exit-code} 메타데이터만 사용. 20/20씩 종료 코드 0.
 기존 GNU 날짜의 나노초·쉼표 형식을 해석해 경과 시간을 재계산. p50은 중앙값, p95는 최근접 순위(오름차순 19번째).
-Claude 3.484/4.580초, Codex 5.042/5.992초. 기동부터 첫 이벤트까지의 시간은 기록 없음. 대체 여부 사용자 결정 대기.
+Claude 3.484/4.580초, Codex 5.042/5.992초. 기동부터 첫 이벤트까지의 시간은 기록 없음. 집계 당시 대체 여부는 결정 대기였다. 이후 2026-11-29 사용자 결정으로 이 값을 0B 전체 응답 시간으로 채택했다. 추가 호출 0회.
 
 Mock · python3 tools/phase0b/real_probe.py stdinlimit claude --approved 1
 빈 가짜 홈·가짜 CLI와 scenario 파일. 실제 10,485,761바이트를 stdin으로 전달했다.

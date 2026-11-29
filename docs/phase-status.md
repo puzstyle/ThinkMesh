@@ -63,5 +63,6 @@ Antigravity는 비활성이다.
 | 2026-11-29 02:34~02:35 KST | tools/phase0b/read_context.py·real_probe.py, docs/decisions.md·risks.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-read500k-2026-11-29.txt | Claude 500KB, 구독 CLI 1/1회. 20번 읽어 총 7,000/9,810줄을 확인한 뒤 5시간 한도 거부. INCONCLUSIVE, 표식 0/10, 재시도 없음. 50KB 기록 재판정 PASS·Mock 5/5·회귀 12/12·16/16 PASS. |
 | 2026-11-29 KST | .gitignore·AGENTS.md, tools/session_workspace.py·phase0a·phase0b, tests/phase0a·server/tests/process/support.py, docs/decisions.md·phase-status.md | 사용자 지정 `sessions/`로 테스트 작업 경로 통일. `git check-ignore`로 루트 규칙 적용 확인, 추적 파일 0개. Ubuntu 회귀 12/12·16/16, 가짜 CLI의 0A·0B 작업 경로 검사 2/2, 종료 7/7(잔존 0), 합성 입력 생성·격리 검사 PASS. 실제 모델 호출 0회. |
 | 2026-11-29 03:14~03:15 KST | tools/phase0b/real_probe.py·read_context.py, docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-path-read-2026-11-29.txt | 실제 Codex 50KB 경로 읽기 FAIL(열기·접근 0), Claude 500KB 재검사 INCONCLUSIVE(5시간 한도 거부, Read 0). 각 1/1 사용. Mock 5/5, 회귀 12/12·16/16 PASS. |
+| 2026-11-29 KST | docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-local-inputs-2026-11-29.txt | 사용자 결정으로 0A의 CLI별 20회 응답 시간을 0B에 재사용. 전체 응답 시간 PASS, 첫 이벤트 기동 시간 NOT_RUN. 추가 모델 호출 0회. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.
