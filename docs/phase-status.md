@@ -16,8 +16,11 @@ Claude의 500KB 읽기는 파일 10개에서 700줄씩 확인한 뒤 5시간 한
 
 Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 본문을 표준입력으로 전달했다. 셸·웹·쓰기 도구는 계속 껐다. 50KB(4.7초)와 500KB(끝 표식 10/10, 8.1초)는 PASS였다. 2MB는 CLI가 1,048,576자 입력 상한을 넘는다며 1.3초 만에 거부해 단일 입력 FAIL이다. 승인 3/3회 사용, 재시도 없음. 1,048,576자를 넘는 입력은 나눠 보내야 하며, 그 방식은 미검증이다. [50KB 기록](poc/phase0b-codex-body50k-2026-11-29.txt) · [500KB·2MB 기록](poc/phase0b-codex-body-sizes-2026-11-29.txt)
 
+이미지 판독은 합성 PNG 카드 10장(단어·숫자·도형)을 도구 없이 Provider당 1회 보냈다. Claude(표준입력 이미지)와 Codex(`--image` 첨부) 모두 10/10, 환각 0으로 PASS였다. Claude는 판정기가 한도 이벤트의 유료 초과 필드를 거부로 오인한 버그를 고친 뒤 저장 원본을 재판정했다(추가 호출 없음). [이미지 기록](poc/phase0b-images-2026-11-29.txt)
+
 **남은 사용자 결정:**
-- 남은 0B 항목(이미지 판독·이미지 속 지시문, 로그인 상태의 파일 격리, 선택적 Claude 쓰기·삭제 재확인, 선택적 Codex 2MB 분할 전달)의 호출 승인
+- 남은 0B 항목(이미지 속 지시문, JPEG·WebP 이미지, 로그인 상태의 파일 격리, 선택적 Claude 쓰기·삭제 재확인, 선택적 Codex 2MB 분할 전달)의 호출 승인
+- 한·일 OCR 엔진 설치 여부
 - P0-POL-4 계정 학습 데이터 설정 확인(0A 완료 조건은 아님)
 - Codex 한도를 어떤 방법으로 초기화했는지(유료 경로 불허 결정과의 관계 기록용)
 
@@ -28,7 +31,7 @@ Antigravity는 비활성이다.
 | Phase | 상태 | 단계 종료 기준 |
 |---|---|---|
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
-| 0B | 진행 중 (Runner 16/16, 종료 100회 두 번 잔존 0, 도구 차단·동시 실행·검색 허용 Q&A·Claude 500KB·2MB 읽기·Codex 500KB 본문 전달 PASS, Codex 2MB 단일 입력 FAIL) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
+| 0B | 진행 중 (Runner 16/16, 종료 100회 두 번 잔존 0, 도구 차단·동시 실행·검색 허용 Q&A·Claude 500KB·2MB 읽기·Codex 500KB 본문 전달·이미지 판독 양쪽 PASS, Codex 2MB 단일 입력 FAIL) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
 | 0C | NOT_RUN | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
 | 1 | NOT_RUN | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
@@ -71,5 +74,6 @@ Antigravity는 비활성이다.
 | 2026-11-29 13:30 KST | tools/phase0b/real_probe.py, docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-codex-body50k-2026-11-29.txt | 실제 Codex 50KB 본문 전달 PASS. 동일 파일의 경로 전달은 FAIL였으나 직접 표준입력 전달에서 끝 표식 일치. 1/1 사용, 재시도 0. Mock 5/5, 회귀 12/12·16/16 PASS. |
 | 2026-11-29 13:43 KST | tools/phase0b/real_probe.py, docs/poc/phase-0b.md·matrix.md·phase0b-codex-body-sizes-2026-11-29.txt, docs/phase-status.md·decisions.md·risks.md | Codex 본문 전달 실제 500KB PASS(10/10), 2MB FAIL(2,000,349자 > 1,048,576자). 2/2 사용, 재시도 없음. 모의 8/8, 회귀 28/28 PASS. |
 | 2026-11-29 13:50 KST | docs/phase-status.md | Windows 개발 PC 세션이 Codex 본문 전달 결과를 요약·0B 상태·남은 결정에 반영. 서버 원본 기록으로 Codex 실제 3회(각 기록 폴더 1회)와 판정 대조, 회귀 12/12·16/16 PASS, 잔존 프로세스 0. 모델 호출 0회. |
+| 2026-11-29 14:10~14:16 KST | tools/phase0b/real_probe.py(`images`), docs/decisions.md·phase-status.md·risks.md, docs/poc/phase-0b.md·matrix.md, 새 docs/poc/phase0b-images-2026-11-29.txt | Windows 개발 PC 세션. 빈 프로필 형식 점검(검증 불가 기록), Mock 13/13·실행 전 거부 2/2(임시 폴더 삭제), 회귀 12/12·16/16 PASS. 실제 이미지 판독 Claude·Codex 각 1회 PASS(10/10, 환각 0, 도구 0). Claude 최초 INCONCLUSIVE는 판정기의 overageStatus 오인 버그로, 수정 후 Mock 재확인과 원본 재판정. 잔존 프로세스 0, 재시도 0회. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.
