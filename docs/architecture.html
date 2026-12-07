@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>(function () {
+  var r = document.documentElement, pref = "system", q = null;
+  try { pref = localStorage.getItem("thinkmesh-theme") || "system"; } catch (e) { }
+  try { q = new URLSearchParams(location.search).get("theme"); } catch (e) { }
+  var sys = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  r.setAttribute("data-da-theme", q === "light" || q === "dark" ? q : pref === "system" ? sys : pref);
+  r.dataset.pref = pref;
+  if (window.self !== window.top) r.classList.add("in-frame");
+  addEventListener("message", function (e) { var d = e.data; if (d && d.type === "da-theme" && (d.theme === "light" || d.theme === "dark")) r.setAttribute("data-da-theme", d.theme); });
+})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ThinkMesh(개인용 Multi-AI 답변 검증 플랫폼)의 질문 한 건 검증 흐름, 층과 경계, 지금 구현된 실행 경로, 단계별 구성, 폴더별 역할">
+<title>ThinkMesh 아키텍처·워크플로</title>
+<style id="da-tokens">
+/* DA 테마 토큰 (사내 공통, 다크·라이트) */
+/* 자동 생성 파일. 직접 고치지 말고 assets/tokens.json 을 고친 뒤 src/build_tokens.py 를 실행한다.
+   기본은 다크 + 웹 스케일.  data-da-theme="light" / data-da-scale="auto|mobile|ivi" / data-da-profile="cid|pd|rse"(차량)
+   테마는 어느 요소에나 붙일 수 있고 안쪽 영역만 바꿔도 된다. */
+:root, [data-da-theme='dark'] {
+  color-scheme: dark;
+  --da-accent: #2EE8D6; /* A CID-OSD-TOP, CID-BTM, CID-SET-SCR, PD-BTM, PD-RAD, RSE-HOME */
+  --da-accent-60: rgba(46,232,214,0.6); /* B CID-PH-NNRD, CID-PH-1104, CID-NSET-UPD ; X-01 */
+  --da-accent-20: rgba(46,232,214,0.2); /* A CID-BTM-DC, CID-PH-1104, PD-BTM-1104, CID-OSD-VOL, CID-SET-SCR, ASSET */
+  --da-accent-10: rgba(46,232,214,0.1); /* A CID-HVAC, CID-PH-MSG1, CID-SET-SCR, CID-SET-SND */
+  --da-bg-base: #141719; /* A CID-SHELL, CID-APP, CID-RAD, CID-NSET-WIFI, CID-PH-CON ; X-12 */
+  --da-bg-sunken: #0A0B0D; /* A CID-RAD, CID-NSET-WIFI, CID-SET-WIFI, CID-PH-REC, CID-APP */
+  --da-bg-panel: #1F2224; /* A CID-SET-MENU, CID-HVAC, CID-PH-MSG1, CID-SET-SCR */
+  --da-bg-bar: #353739; /* A CID-SHELL, CID-BTM, PD-BTM ; X-13 */
+  --da-bg-card: rgba(57,60,61,0.6); /* A CID-BTM-DC, CID-RAD, CID-OSD-SVC, PD-BTM-1104 */
+  --da-bg-control: #393C3D; /* A CID-OSD-VOL, CID-SET-SCR, CID-NSET-WINFO, CID-NSET-TIME */
+  --da-elev-from: #2D3336; /* A CID-OSD-SVC, CID-HVAC, CID-NSET-UPD, PD-HVAC, PD-NSC */
+  --da-elev-to: #141719; /* A CID-OSD-SVC, CID-HVAC, CID-NSET-UPD, PD-HVAC, PD-NSC */
+  --da-bg-pill: #3D4549; /* A CID-HVAC, PD-HVAC */
+  --da-text-primary: #FFFFFF; /* A 전 파일 */
+  --da-text-secondary: rgba(255,255,255,0.6); /* A CID-SHELL, CID-SET-WIFI, CID-PH-REC, PD-RAD, RSE-APP */
+  --da-text-label: #A5A6A7; /* A CID-BTM, CID-NSET-WINFO, CID-PH-NKC */
+  --da-text-on-light: #141719; /* A CID-SET-WIFI, CID-NSET-WIFI, CID-NSET-BT */
+  --da-border-neutral: #A5A6A7; /* A CID-BTM-DC, CID-SET-SND, PD-BTM-1104, CID-HOME ; X-06 */
+  --da-border-popup: #979797; /* A CID-OSD-TOP, CID-OSD-SVC, CID-OSD-SIDE, CID-NSET-UPD */
+  --da-border-strong: #FFFFFF; /* A CID-OSD-SVC, CID-PH-1104, CID-SET-SCR, PD-BTM-1104 */
+  --da-border-muted: rgba(255,255,255,0.6); /* A CID-HVAC, CID-RAD, CID-PH-MSG1 ; X-06 */
+  --da-danger: #E02020; /* B PD-NSC, ASSET */
+  --da-call: #00DF51; /* C ASSET */
+  --da-info: #0091FF; /* C ASSET */
+  --da-heat-20: rgba(225,30,30,0.2); /* C ASSET */
+  --da-cool-20: rgba(0,160,255,0.2); /* C ASSET */
+  --da-icon-idle: #A5A6A7; /* C ASSET */
+  --da-accent-ink: #2EE8D6; /* A CID-OSD-TOP, CID-SET-MENU, CID-NSET-TIME, PD-SET */
+  --da-primary: #008478; /* D P-02 ; 차량은 원본 accent 60% */
+  --da-on-primary: #FFFFFF; /* A CID-OSD-SVC, CID-BTM-NOT, CID-SET-ADD2 */
+  --da-pressed: rgba(46,232,214,0.2); /* A CID-BTM-DC, CID-PH-1104, PD-BTM-1104 */
+  --da-selected: rgba(46,232,214,0.1); /* A CID-HVAC, CID-PH-MSG1, CID-SET-SCR */
+  --da-pill-on: #FFFFFF; /* A CID-SET-WIFI, CID-NSET-WIFI, CID-SET-SND */
+  --da-btn-fill: #2D3336; /* C ASSET, PD-NSC */
+  --da-btn-border: #ABADAE; /* C ASSET ; X-06 */
+  --da-transport: #AFB1B1; /* C ASSET ; X-10 */
+  --da-round-fill: #242729; /* C ASSET */
+  --da-round-border: #BCBCBC; /* C ASSET */
+  --da-card-border: #393C3D; /* A CID-PH-REC, CID-PH-CON */
+  --da-badge-idle: rgba(165,167,167,0.6); /* C ASSET */
+  --da-tile-empty: #414548; /* C RSE-HOME */
+  --da-thumb: #D8D8D8; /* A CID-RAD, CID-RAD-F */
+  --da-warning: #FFB020; /* D P-03 */
+  --da-danger-ink: #FF6B6B; /* D P-03 */
+  --da-focus: #2EE8D6; /* D P-05, RSE-HOME */
+  --da-fade: rgba(0,0,0,0.5); /* A PD-HOME, RSE-HOME */
+  --da-hover: rgba(255,255,255,0.06); /* D P-20 */
+  --da-success: #00DF51; /* D P-20, ASSET */
+  --da-success-ink: #2BD46B; /* D P-20 */
+  --da-warning-ink: #FFB020; /* D P-20 */
+  --da-info-ink: #3DA9FF; /* D P-20 */
+  --da-on-status: #141719; /* D P-20 */
+  --da-on-danger: #FFFFFF; /* D P-20 */
+  --da-scrim: rgba(20,23,25,0.72); /* D P-20 */
+  --da-field: #393C3D; /* A CID-NSET-WINFO */
+  --da-field-line: #393C3D; /* A CID-NSET-WINFO */
+  --da-bar-line: #353739; /* A CID-SHELL */
+  --da-elev: linear-gradient(180deg, var(--da-elev-from), var(--da-elev-to));
+  --da-font: 'Noto Sans', 'Noto Sans KR', 'Source Han Sans K', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  --da-mono: ui-monospace, Consolas, 'Noto Sans Mono', monospace;
+  --da-shadow-down: 0 4px 12px 8px rgba(0,0,0,0.35); /* A CID-OSD-SVC, CID-OSD-TOP, CID-OSD-VOL ; x/y/blur/spread 는 인쇄값(A), 색·알파는 실측 추정(D) */
+  --da-shadow-up: 0 -4px 12px 8px rgba(0,0,0,0.35); /* A CID-OSD-TG, CID-OSD-TS ; 색·알파는 실측 추정(D) */
+  --da-shadow-soft: 0 2px 8px 2px rgba(0,0,0,0.35); /* D P-21 웹·모바일 */
+}
+
+:root {
+  --da-border-w-hair: 1px; /* A CID-OSD-SVC, CID-BTM-DC, CID-RAD */
+  --da-border-w-thick: 2px; /* A CID-HVAC, CID-SET-WIFI, PD-RAD */
+  --da-time-notice-low: 3000ms; /* B UX-LAU p34 */
+  --da-time-notice-mid: 5000ms; /* B UX-LAU p34 */
+  --da-time-notice-high: 10000ms; /* B UX-LAU p34 */
+  --da-time-chrome-autohide: 10000ms; /* B UX-USB p7, UX-USB p8 */
+  --da-time-loading-max: 5000ms; /* B UX-GEN p16, UX-IA */
+  --da-time-long-press: 800ms; /* B UX-IA ; P-12 */
+  --da-time-motion-press: 100ms; /* D P-06 */
+  --da-time-motion-fade: 160ms; /* D P-06 */
+  --da-time-motion-slide: 240ms; /* D P-06 */
+  --da-time-motion-theme: 300ms; /* D P-06 */
+  --da-ease: cubic-bezier(.2,0,0,1); /* D P-06 */
+
+  /* 웹 스케일 */
+  --da-type-display: 600 48px/56px var(--da-font); /* D P-21 */
+  --da-type-figure-xl: 600 32px/40px var(--da-font); /* D P-21 */
+  --da-type-figure: 400 24px/32px var(--da-font); /* D P-21 */
+  --da-type-title-media: 600 24px/32px var(--da-font); /* D P-21 */
+  --da-type-heading: 600 18px/26px var(--da-font); /* D P-21 */
+  --da-type-subtitle: 400 18px/26px var(--da-font); /* D P-21 */
+  --da-type-title: 600 15px/22px var(--da-font); /* D P-21 */
+  --da-type-body: 400 15px/24px var(--da-font); /* D P-21 */
+  --da-type-popup-body: 400 15px/24px var(--da-font); /* D P-21 */
+  --da-type-caption: 400 13px/20px var(--da-font); /* D P-21 */
+  --da-type-meta: 400 12px/16px var(--da-font); /* D P-21 */
+  --da-space-s5: 4px; /* D P-21 */
+  --da-space-s10: 8px; /* D P-21 */
+  --da-space-s20: 12px; /* D P-21 */
+  --da-space-s30: 16px; /* D P-21 */
+  --da-space-s40: 24px; /* D P-21 */
+  --da-space-s60: 32px; /* D P-21 */
+  --da-space-s80: 48px; /* D P-21 */
+  --da-radius-xs: 3px; /* D P-21 */
+  --da-radius-md: 6px; /* D P-21 */
+  --da-radius-track: 8px; /* D P-21 */
+  --da-radius-lg: 12px; /* D P-21 */
+  --da-radius-card: 20px; /* D P-21 */
+  --da-radius-pill: 999px; /* D P-21 */
+  --da-size-touch-min: 32px; /* D P-21 */
+  --da-size-touch-sub: 36px; /* D P-21 */
+  --da-size-touch-main: 40px; /* D P-21 */
+  --da-size-touch-square: 64px; /* D P-21 */
+  --da-size-touch-tile: 80px; /* D P-21 */
+  --da-size-rail-w: 180px; /* D P-21 */
+  --da-size-nav-h: 40px; /* D P-21 */
+  --da-size-bar-h: 56px; /* D P-21 */
+  --da-size-tab-h: 48px; /* D P-21 */
+  --da-size-control-h: 36px; /* D P-21 */
+  --da-size-button-h: 40px; /* D P-21 */
+  --da-size-row-h: 48px; /* D P-21 */
+  --da-size-icon-glyph: 24px; /* D P-21 */
+  --da-size-slider: 8px; /* D P-21 */
+  --da-size-knob: 20px; /* D P-21 */
+}
+
+[data-da-scale='mobile'] {
+  --da-type-display: 600 36px/44px var(--da-font); /* D P-21 */
+  --da-type-figure-xl: 600 34px/42px var(--da-font); /* D P-21 */
+  --da-type-figure: 400 24px/32px var(--da-font); /* D P-21 */
+  --da-type-title-media: 600 22px/30px var(--da-font); /* D P-21 */
+  --da-type-heading: 600 18px/26px var(--da-font); /* D P-21 */
+  --da-type-subtitle: 400 18px/26px var(--da-font); /* D P-21 */
+  --da-type-title: 600 16px/24px var(--da-font); /* D P-21 */
+  --da-type-body: 400 16px/24px var(--da-font); /* D P-21 */
+  --da-type-popup-body: 400 16px/26px var(--da-font); /* D P-21 */
+  --da-type-caption: 400 14px/20px var(--da-font); /* D P-21 */
+  --da-type-meta: 400 12px/16px var(--da-font); /* D P-21 */
+  --da-space-s5: 4px; /* D P-21 */
+  --da-space-s10: 8px; /* D P-21 */
+  --da-space-s20: 12px; /* D P-21 */
+  --da-space-s30: 16px; /* D P-21 */
+  --da-space-s40: 20px; /* D P-21 */
+  --da-space-s60: 28px; /* D P-21 */
+  --da-space-s80: 40px; /* D P-21 */
+  --da-radius-xs: 4px; /* D P-21 */
+  --da-radius-md: 8px; /* D P-21 */
+  --da-radius-track: 8px; /* D P-21 */
+  --da-radius-lg: 16px; /* D P-21 */
+  --da-radius-card: 24px; /* D P-21 */
+  --da-radius-pill: 999px; /* D P-21 */
+  --da-size-touch-min: 44px; /* D P-21 */
+  --da-size-touch-sub: 44px; /* D P-21 */
+  --da-size-touch-main: 52px; /* D P-21 */
+  --da-size-touch-square: 72px; /* D P-21 */
+  --da-size-touch-tile: 76px; /* D P-21 */
+  --da-size-nav-w: 64px; /* D P-21 */
+  --da-size-nav-h: 56px; /* D P-21 */
+  --da-size-bar-h: 56px; /* D P-21 */
+  --da-size-tab-h: 48px; /* D P-21 */
+  --da-size-control-h: 44px; /* D P-21 */
+  --da-size-button-h: 52px; /* D P-21 */
+  --da-size-row-h: 56px; /* D P-21 */
+  --da-size-icon-glyph: 24px; /* D P-21 */
+  --da-size-slider: 8px; /* D P-21 */
+  --da-size-knob: 26px; /* D P-21 */
+}
+
+/* auto : 좁은 폭이나 손가락 입력이면 모바일 크기 (P-24) */
+@media (max-width: 680px), (pointer: coarse) {
+[data-da-scale='auto'] {
+  --da-type-display: 600 36px/44px var(--da-font); /* D P-21 */
+  --da-type-figure-xl: 600 34px/42px var(--da-font); /* D P-21 */
+  --da-type-figure: 400 24px/32px var(--da-font); /* D P-21 */
+  --da-type-title-media: 600 22px/30px var(--da-font); /* D P-21 */
+  --da-type-heading: 600 18px/26px var(--da-font); /* D P-21 */
+  --da-type-subtitle: 400 18px/26px var(--da-font); /* D P-21 */
+  --da-type-title: 600 16px/24px var(--da-font); /* D P-21 */
+  --da-type-body: 400 16px/24px var(--da-font); /* D P-21 */
+  --da-type-popup-body: 400 16px/26px var(--da-font); /* D P-21 */
+  --da-type-caption: 400 14px/20px var(--da-font); /* D P-21 */
+  --da-type-meta: 400 12px/16px var(--da-font); /* D P-21 */
+  --da-space-s5: 4px; /* D P-21 */
+  --da-space-s10: 8px; /* D P-21 */
+  --da-space-s20: 12px; /* D P-21 */
+  --da-space-s30: 16px; /* D P-21 */
+  --da-space-s40: 20px; /* D P-21 */
+  --da-space-s60: 28px; /* D P-21 */
+  --da-space-s80: 40px; /* D P-21 */
+  --da-radius-xs: 4px; /* D P-21 */
+  --da-radius-md: 8px; /* D P-21 */
+  --da-radius-track: 8px; /* D P-21 */
+  --da-radius-lg: 16px; /* D P-21 */
+  --da-radius-card: 24px; /* D P-21 */
+  --da-radius-pill: 999px; /* D P-21 */
+  --da-size-touch-min: 44px; /* D P-21 */
+  --da-size-touch-sub: 44px; /* D P-21 */
+  --da-size-touch-main: 52px; /* D P-21 */
+  --da-size-touch-square: 72px; /* D P-21 */
+  --da-size-touch-tile: 76px; /* D P-21 */
+  --da-size-nav-w: 64px; /* D P-21 */
+  --da-size-nav-h: 56px; /* D P-21 */
+  --da-size-bar-h: 56px; /* D P-21 */
+  --da-size-tab-h: 48px; /* D P-21 */
+  --da-size-control-h: 44px; /* D P-21 */
+  --da-size-button-h: 52px; /* D P-21 */
+  --da-size-row-h: 56px; /* D P-21 */
+  --da-size-icon-glyph: 24px; /* D P-21 */
+  --da-size-slider: 8px; /* D P-21 */
+  --da-size-knob: 26px; /* D P-21 */
+}
+}
+
+[data-da-theme='light'] {
+  color-scheme: light;
+  --da-accent: #008A7E; /* D 면·손잡이·진행바. 원본 PD 에셋의 청록(#008A7E)에서 가져옴. 흰 바탕 4.3:1 */
+  --da-accent-ink: #00766C; /* D 글자·글리프. 흰 바탕 5.5:1 */
+  --da-accent-60: #008A7E; /* D 연결 배지·진행 막대 */
+  --da-accent-20: rgba(46,232,214,0.32); /* D 브랜드 민트는 반투명 면에만 남김 */
+  --da-accent-10: rgba(46,232,214,0.18); /* D */
+  --da-primary: #00766C; /* D 흰 글자 5.5:1 */
+  --da-on-primary: #FFFFFF; /* D */
+  --da-pressed: rgba(46,232,214,0.32); /* D */
+  --da-selected: rgba(46,232,214,0.18); /* D */
+  --da-pill-on: #141719; /* D 다크의 흰 알약을 뒤집음 */
+  --da-text-on-light: #FFFFFF; /* D 선택 알약 위 글자 */
+  --da-bg-base: #F3F5F6; /* D */
+  --da-bg-sunken: #E5E9EB; /* D */
+  --da-bg-panel: #DDE2E5; /* D */
+  --da-bg-bar: #FFFFFF; /* D */
+  --da-bg-card: #FFFFFF; /* D */
+  --da-bg-control: #CBD2D6; /* D */
+  --da-elev-from: #FFFFFF; /* D */
+  --da-elev-to: #EDF1F3; /* D */
+  --da-bg-pill: #DDE2E5; /* D */
+  --da-text-primary: #141719; /* D 흰 바탕 18:1 */
+  --da-text-secondary: rgba(20,23,25,0.68); /* D bg-base 위 6.0:1 */
+  --da-text-label: #545B5F; /* D 흰 바탕 6.9:1 */
+  --da-border-neutral: #7F868A; /* D bg-base 위 3.4:1 */
+  --da-border-popup: #AEB6BA; /* D */
+  --da-border-strong: #141719; /* D */
+  --da-border-muted: rgba(20,23,25,0.5); /* D */
+  --da-danger: #C81E1E; /* D 흰 바탕 5.7:1 */
+  --da-danger-ink: #C81E1E; /* D */
+  --da-warning: #8A5200; /* D 흰 바탕 6.4:1 */
+  --da-call: #008F34; /* D 흰 글자 4.2:1 */
+  --da-info: #0068B8; /* D */
+  --da-heat-20: rgba(225,30,30,0.16); /* D */
+  --da-cool-20: rgba(0,115,204,0.16); /* D */
+  --da-icon-idle: #545B5F; /* D */
+  --da-btn-fill: #FFFFFF; /* D */
+  --da-btn-border: #7F868A; /* D */
+  --da-transport: #545B5F; /* D */
+  --da-round-fill: #FFFFFF; /* D */
+  --da-round-border: #7F868A; /* D */
+  --da-card-border: #CBD2D6; /* D */
+  --da-badge-idle: #7F868A; /* D */
+  --da-tile-empty: #CBD2D6; /* D */
+  --da-thumb: #CBD2D6; /* D */
+  --da-focus: #00766C; /* D */
+  --da-fade: #F3F5F6; /* D 바탕으로 사라지게 */
+  --da-hover: rgba(20,23,25,0.06); /* D */
+  --da-success: #007A2D; /* D 흰 글자 5.5:1 */
+  --da-success-ink: #00752B; /* D 바닥 위 5.4:1 */
+  --da-warning-ink: #8A5200; /* D 바닥 위 5.8:1 */
+  --da-info-ink: #0062AD; /* D 바닥 위 5.7:1 */
+  --da-on-status: #FFFFFF; /* D */
+  --da-on-danger: #FFFFFF; /* D */
+  --da-scrim: rgba(20,23,25,0.5); /* D */
+  --da-field: #FFFFFF; /* D */
+  --da-field-line: #7F868A; /* D */
+  --da-bar-line: #CBD2D6; /* D */
+  --da-elev: linear-gradient(180deg, var(--da-elev-from), var(--da-elev-to));
+  --da-shadow-down: 0 4px 12px 8px rgba(20,23,25,0.18); /* D */
+  --da-shadow-up: 0 -4px 12px 8px rgba(20,23,25,0.18); /* D */
+  --da-shadow-soft: 0 2px 8px 1px rgba(20,23,25,0.18); /* D */
+}
+</style>
+<style>
+:root{
+  /* 색은 DA 테마(사내 공통) 역할 토큰을 거친다. 다크·라이트는 위 토큰 블록이 맞춘다 */
+  --strong:var(--da-text-primary);--ink:var(--da-text-primary);--body:var(--da-text-secondary);--muted:var(--da-text-label);
+  --line:var(--da-card-border);--canvas:var(--da-bg-base);--surface:var(--da-elev-from);
+  --zebra:color-mix(in srgb,var(--da-elev-from) 60%,var(--da-bg-base));--code-bg:var(--da-bg-panel);
+  --link:var(--da-accent-ink);--edge:var(--da-text-label);--plan:var(--da-border-neutral);--ext-line:var(--da-border-neutral);--accent-text:var(--da-accent-ink);
+  --tint:color-mix(in srgb,var(--da-info) 13%,var(--da-elev-from));--tint-line:color-mix(in srgb,var(--da-info) 50%,var(--da-elev-from));
+  --caution:var(--da-warning-ink);--caution-tint:color-mix(in srgb,var(--da-warning) 14%,var(--da-elev-from));--caution-line:color-mix(in srgb,var(--da-warning) 55%,var(--da-elev-from));
+  --ok:var(--da-success-ink);--ok-tint:color-mix(in srgb,var(--da-success) 12%,var(--da-elev-from));--ok-line:color-mix(in srgb,var(--da-success) 50%,var(--da-elev-from));
+  --person:color-mix(in srgb,var(--da-accent) 12%,var(--da-elev-from));--person-line:color-mix(in srgb,var(--da-accent) 50%,var(--da-elev-from));
+  --sans:var(--da-font);--mono:ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--sans);line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--link);text-underline-offset:4px}
+code{font-family:var(--mono);font-size:.9em;background:var(--code-bg);border-radius:var(--da-radius-xs);padding:1px 5px}
+.wrap{max-width:1240px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.18em;color:var(--strong)}
+h1{font-size:32px;line-height:1.25;letter-spacing:-.03em;margin:12px 0 8px}
+h2{font-size:24px;letter-spacing:-.02em;margin:0 0 6px}
+.lead{font-size:15px;color:var(--body);max-width:56rem;margin:0}
+.meta{font-size:13px;color:var(--muted);margin-top:10px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:var(--da-radius-lg);padding:28px;margin-top:24px}
+section>p{color:var(--body);font-size:15px;margin:0 0 16px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0 16px;font-size:13px;color:var(--body)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:22px;height:14px;border-radius:var(--da-radius-xs);border:1.5px solid}
+.sw.code{background:var(--surface);border-color:var(--strong)}
+.sw.plan{background:var(--surface);border-color:var(--plan);border-style:dashed}
+.sw.out{background:var(--tint);border-color:var(--tint-line)}
+.sw.ext{background:var(--canvas);border-color:var(--ext-line)}
+.sw.person{background:var(--person);border-color:var(--person-line)}
+.sw.note{background:none;border-color:var(--plan);border-style:dashed}
+.fig{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--da-radius-lg);background:var(--canvas);padding:12px}
+.fig svg{display:block;width:100%;min-width:980px;height:auto}
+.notes{margin:16px 0 0;padding-left:20px;color:var(--body);font-size:15px}
+.notes li{margin:4px 0}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;background:var(--zebra);border:1px solid var(--line);border-radius:var(--da-radius-lg);padding:14px 16px;font-size:15px;color:var(--body)}
+.steps li:before{content:counter(s);width:36px;height:36px;border-radius:var(--da-radius-md);background:var(--strong);color:var(--surface);display:grid;place-items:center;font-weight:600}
+.steps b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:12px;letter-spacing:.06em;color:var(--muted);font-weight:600;background:var(--zebra)}
+td:first-child{white-space:nowrap}
+td{color:var(--body)}
+.tbl{overflow-x:auto}
+.st{font-weight:600;white-space:nowrap}
+.st.ok{color:var(--ok)}
+.st.now{color:var(--accent-text)}
+.st.no{color:var(--muted);font-weight:400}
+footer{margin-top:24px;font-size:13px;color:var(--muted)}
+/* SVG */
+.band{fill:var(--surface);stroke:var(--line)}
+.box-code{fill:var(--surface);stroke:var(--strong);stroke-width:1.6}
+.box-plan{fill:var(--surface);stroke:var(--plan);stroke-width:1.5;stroke-dasharray:6 4}
+.box-out{fill:var(--tint);stroke:var(--tint-line);stroke-width:1.5}
+.box-ext{fill:var(--canvas);stroke:var(--ext-line);stroke-width:1.5}
+.box-person{fill:var(--person);stroke:var(--person-line);stroke-width:1.5}
+.t-path{font:600 13px var(--mono);fill:var(--strong)}
+.t-path.sm{font-size:12px}
+.t-path.ext{fill:var(--body)}
+.t-role{font:600 13px var(--sans);fill:var(--ink)}
+.t-det{font:12px var(--sans);fill:var(--body)}
+.t-ok{font:600 12px var(--sans);fill:var(--ok)}
+.t-lane{font:600 13px var(--sans);fill:var(--ink)}
+.t-sub{font-weight:400;fill:var(--muted)}
+.t-note{font:12px var(--sans);fill:var(--body)}
+.t-label{font:12px var(--sans);fill:var(--muted)}
+.edge{stroke:var(--edge);stroke-width:1.6;fill:none}
+@media (max-width:640px){.wrap{padding:32px 16px 72px}h1{font-size:24px}section{padding:20px 16px}}
+
+.themepick-row{display:flex;justify-content:flex-end;margin:-28px 0 12px}
+.themepick{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.themepick select{font:inherit;color:var(--ink);background:var(--da-field);border:0;border-radius:var(--da-radius-track);box-shadow:inset 0 0 0 1px var(--da-field-line);min-height:32px;padding:0 8px}
+.in-frame .themepick-row{display:none}
+@media print{.themepick-row{display:none}}
+/* 워크플로 선: 주 흐름 · 예외 갈래 */
+.edge.main{stroke:var(--ink);stroke-width:2.2}
+.edge.alt{stroke:var(--caution);stroke-dasharray:6 5}
+.mk{fill:var(--edge)}.mk.m{fill:var(--ink)}.mk.o{fill:var(--caution)}
+.box-alt{fill:var(--caution-tint);stroke:var(--caution);stroke-width:1.5;stroke-dasharray:6 4}
+.box-note{fill:none;stroke:var(--plan);stroke-width:1.3;stroke-dasharray:5 4}
+.t-label.alt{fill:var(--caution)}
+.ln{display:inline-block;width:28px;height:0;border-top:2.2px solid var(--ink)}
+.ln.alt{border-top:2px dashed var(--caution)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="themepick-row"><label class="themepick">테마 <select id="theme" aria-label="화면 테마"><option value="system">시스템 설정</option><option value="dark">다크</option><option value="light">라이트</option></select></label></div>
+<header>
+  <div class="eyebrow">THINKMESH</div>
+  <h1>아키텍처·워크플로</h1>
+  <p class="lead">ThinkMesh는 한 사람이 여러 기기에서 쓰는 AI 답변 검증 플랫폼입니다. Codex와 Claude가 같은 질문에 따로 답하고, Ubuntu 서버가 두 답의 불일치와 중요한 공통 주장을 근거와 대조해 <b>검증을 통과한 답만</b> 내보냅니다. 앱은 기존 SnapSeek VPN으로만 서버에 닿고, 서버는 구독 로그인한 공식 CLI를 직접 실행합니다. 지금 저장소에 있는 것은 <b>Provider 출력 검증 도구(0A)와 최소 ProcessRunner(0B)</b>까지이고, 그림의 나머지는 목표 설계입니다.</p>
+  <div class="meta">2026-12-07 작성 · 내용은 2026-11-29 진행표 기준(Phase 0A Go, 0B 진행 중) · 글 원본은 <a href="architecture.md">architecture.md</a>, 최신 상태는 <a href="phase-status.md">phase-status.md</a></div>
+</header>
+
+<section aria-labelledby="wf">
+  <h2 id="wf">워크플로 — 질문 한 건의 검증</h2>
+  <p>번호(①~⑨)는 질문 하나(Run)가 지나가는 순서입니다. 점선은 예외 갈래(A 한도·인증 오류, B 결과 불명)입니다. 줄은 위부터 사용자의 앱 · 서버 · 서버 안 엔진 · 서버 밖입니다. 이 흐름 전체가 <b>목표 설계</b>이고, 0C(최소 파이프라인)·1(엔진)·2(서버)·3~5(앱)에서 차례로 만듭니다.</p>
+  <div class="legend" aria-label="범례">
+    <span><i class="ln"></i>주 흐름 (번호)</span>
+    <span><i class="ln alt"></i>예외 갈래 (A·B)</span>
+    <span><i class="sw person"></i>사용자 · 앱 화면</span>
+    <span><i class="sw code"></i>서버·엔진 단계</span>
+    <span><i class="sw out"></i>저장 자료</span>
+    <span><i class="sw note"></i>설정</span>
+    <span><i class="sw ext"></i>서버 밖 서비스</span>
+  </div>
+  <div class="fig">
+  <svg viewBox="0 0 1200 660" role="img" aria-labelledby="wf-t wf-d">
+    <title id="wf-t">질문 한 건의 검증 워크플로</title>
+    <desc id="wf-d">주 흐름: 사용자가 앱에서 질문과 첨부를 보내면(①) 서버가 예산과 사용자 확정 요구사항을 고정하고 첨부 원본을 보관한다(②). 엔진이 Codex와 Claude에게 서로의 답을 보이지 않고 따로 묻고(③), 답에서 주장을 뽑아 원문과 대조하고(④), 두 답의 주장을 일치·모순·한쪽만 등으로 정렬한다(⑤). 불일치와 고위험 공통 주장은 공개 웹 근거로 확인해 Evidence Ledger에 남기고(⑥), 원장으로 종합한 답을 다른 Provider가 검증한다(⑦). 검증에 실패하면 수정 1회와 재검증 1회만 한다. 검증을 통과한 revision만 서버가 전달하고(⑧) 사용자는 근거·소수 의견·미해결 쟁점과 함께 본다(⑨). 예외 A: 한도·인증 오류면 호출을 멈추고 반복하지 않으며 남은 Provider로 강등해 표시한다. 예외 B: 서버 재시작 등으로 외부 호출의 결과를 모르면 OUTCOME_UNKNOWN으로 기록하고 자동으로 다시 부르지 않는다.</desc>
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="arm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk m" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="aro" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk o" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>
+    <rect class="band" x="16" y="16" width="1168" height="124" rx="14"/>
+    <rect class="band" x="16" y="156" width="1168" height="124" rx="14"/>
+    <rect class="band" x="16" y="296" width="1168" height="184" rx="14"/>
+    <rect class="band" x="16" y="496" width="1168" height="148" rx="14"/>
+    <text class="t-lane" x="36" y="42">사용자 · 앱<tspan class="t-sub"> · ThinkMesh Client (Fold7 · Ubuntu · Windows)</tspan></text>
+    <text class="t-lane" x="36" y="182">서버<tspan class="t-sub"> · Ubuntu</tspan></text>
+    <text class="t-lane" x="36" y="322">엔진<tspan class="t-sub"> · 서버 안</tspan></text>
+    <text class="t-lane" x="36" y="522">서버 밖<tspan class="t-sub"> · Provider · 웹</tspan></text>
+
+    <rect class="box-person" x="36" y="56" width="176" height="72" rx="10"/>
+    <text class="t-role" x="52" y="80">① 질문 보내기</text>
+    <text class="t-det" x="52" y="100">질문 · 파일·이미지 첨부</text>
+    <text class="t-det" x="52" y="118">진행 상황은 SSE로</text>
+    <text class="t-note" x="244" y="76">연결: 기존 SnapSeek VPN만 · 인터넷에 API를 열지 않음 · 기기마다 Device Token</text>
+    <text class="t-note" x="244" y="98">진행 중에는 모델별 미검증 답변을 따로 볼 수 있음 · 최종 답변은 ⑧을 거친 것만</text>
+    <text class="t-note" x="244" y="120">앱을 닫아도 Run은 서버에서 계속됨 · 다른 기기에서 다시 접속해 이어 봄</text>
+    <rect class="box-person" x="996" y="56" width="176" height="72" rx="10"/>
+    <text class="t-role" x="1012" y="80">⑨ 결과 보기</text>
+    <text class="t-det" x="1012" y="100">최종 답변 · 근거 · 원장</text>
+    <text class="t-det" x="1012" y="118">소수 의견 · 미해결 쟁점</text>
+
+    <rect class="box-out" x="36" y="196" width="176" height="72" rx="10"/>
+    <text class="t-role" x="52" y="220">요구사항 Registry</text>
+    <text class="t-det" x="52" y="240">사용자 원문·버전·상태</text>
+    <text class="t-det" x="52" y="258">AI 제안은 자동 확정 안 함</text>
+    <rect class="box-code" x="228" y="196" width="176" height="72" rx="10"/>
+    <text class="t-role" x="244" y="220">② 준비 (Prepare)</text>
+    <text class="t-det" x="244" y="240">예산·요구사항 snapshot</text>
+    <text class="t-det" x="244" y="258">첨부 원본 보관 · 파생본</text>
+    <rect class="box-code" x="420" y="196" width="368" height="72" rx="10"/>
+    <text class="t-role" x="436" y="220">Run 관리</text>
+    <text class="t-path sm" x="436" y="240">status·phase · lease·fencing · idempotency</text>
+    <text class="t-det" x="436" y="258">step·결과·이벤트를 한 트랜잭션에 · SQLite WAL</text>
+    <rect class="box-alt" x="804" y="196" width="176" height="72" rx="10"/>
+    <text class="t-role" x="820" y="220">B 결과 불명</text>
+    <text class="t-path sm" x="820" y="240">OUTCOME_UNKNOWN</text>
+    <text class="t-det" x="820" y="258">자동으로 다시 부르지 않음</text>
+    <rect class="box-code" x="996" y="196" width="176" height="72" rx="10"/>
+    <text class="t-role" x="1012" y="220">⑧ 전달 (Finalize)</text>
+    <text class="t-det" x="1012" y="240">검증한 revision만</text>
+    <text class="t-det" x="1012" y="258">범위·강등·사용량 표시</text>
+
+    <rect class="box-note" x="36" y="340" width="176" height="88" rx="10"/>
+    <text class="t-role" x="52" y="366">전략 (설정)</text>
+    <text class="t-det" x="52" y="388">Single · Dual(기본)</text>
+    <text class="t-det" x="52" y="408">Triple은 게이트 통과 뒤</text>
+    <rect class="box-code" x="228" y="340" width="176" height="88" rx="10"/>
+    <text class="t-role" x="244" y="366">③ 독립 답변</text>
+    <text class="t-path sm" x="244" y="388">Codex ∥ Claude</text>
+    <text class="t-det" x="244" y="410">서로의 답을 보지 않음</text>
+    <rect class="box-code" x="420" y="340" width="176" height="88" rx="10"/>
+    <text class="t-role" x="436" y="366">④ 주장 추출·검사</text>
+    <text class="t-path sm" x="436" y="388">FACT·CALC·REQ…</text>
+    <text class="t-det" x="436" y="410">인용을 원문과 대조</text>
+    <rect class="box-code" x="612" y="340" width="176" height="88" rx="10"/>
+    <text class="t-role" x="628" y="366">⑤ 정렬 (Align)</text>
+    <text class="t-path sm" x="628" y="388">AGREE·CONTRADICT…</text>
+    <text class="t-det" x="628" y="410">Dual은 역할을 교대</text>
+    <rect class="box-code" x="804" y="340" width="176" height="88" rx="10"/>
+    <text class="t-role" x="820" y="366">⑥ 근거 확인</text>
+    <text class="t-path sm" x="820" y="388">Evidence Ledger</text>
+    <text class="t-det" x="820" y="410">불일치·고위험 공통 주장</text>
+    <rect class="box-code" x="996" y="340" width="176" height="88" rx="10"/>
+    <text class="t-role" x="1012" y="366">⑦ 종합·재검증</text>
+    <text class="t-path sm" x="1012" y="388">Conclusion Map</text>
+    <text class="t-det" x="1012" y="410">다른 Provider가 검증</text>
+
+    <rect class="box-ext" x="36" y="540" width="368" height="88" rx="10"/>
+    <text class="t-path ext" x="52" y="564">codex · claude (공식 CLI)</text>
+    <text class="t-role" x="52" y="586">구독 로그인 · Provider별 설정 경로</text>
+    <text class="t-det" x="52" y="608">③~⑦의 모델 호출이 모두 여기로 · 셸 없이 실행</text>
+    <rect class="box-alt" x="420" y="540" width="176" height="88" rx="10"/>
+    <text class="t-role" x="436" y="564">A 한도·인증 오류</text>
+    <text class="t-det" x="436" y="586">멈추고 반복하지 않음</text>
+    <text class="t-det" x="436" y="606">남은 Provider로 강등</text>
+    <rect class="box-ext" x="612" y="540" width="176" height="88" rx="10"/>
+    <text class="t-path ext" x="628" y="564">Antigravity</text>
+    <text class="t-det" x="628" y="586">비활성</text>
+    <text class="t-det" x="628" y="606">정책·기술 게이트 전</text>
+    <rect class="box-ext" x="804" y="540" width="176" height="88" rx="10"/>
+    <text class="t-path ext" x="820" y="564">공개 웹</text>
+    <text class="t-det" x="820" y="586">Fetcher가 근거 조회</text>
+    <text class="t-det" x="820" y="606">공개 주소만 · SSRF 방어</text>
+
+    <path class="edge main" d="M124,128 V146 H316 V190" marker-end="url(#arm)"/>
+    <path class="edge" d="M212,232 H222" marker-end="url(#ar)"/>
+    <path class="edge main" d="M316,268 V334" marker-end="url(#arm)"/>
+    <path class="edge main" d="M404,384 H414" marker-end="url(#arm)"/>
+    <path class="edge main" d="M596,384 H606" marker-end="url(#arm)"/>
+    <path class="edge main" d="M788,384 H798" marker-end="url(#arm)"/>
+    <path class="edge main" d="M980,384 H990" marker-end="url(#arm)"/>
+    <path class="edge main" d="M1084,340 V274" marker-end="url(#arm)"/>
+    <text class="t-label" x="1092" y="318">검증 통과</text>
+    <path class="edge main" d="M1084,196 V134" marker-end="url(#arm)"/>
+
+    <path class="edge" d="M292,428 V534" marker-end="url(#ar)"/>
+    <path class="edge" d="M340,540 V434" marker-end="url(#ar)"/>
+    <text class="t-label" x="352" y="472">↓ 요청 · ↑ 답변·이벤트</text>
+    <path class="edge" d="M872,428 V534" marker-end="url(#ar)"/>
+    <path class="edge" d="M912,540 V434" marker-end="url(#ar)"/>
+    <text class="t-label" x="862" y="472" text-anchor="end">↓ 조회 · ↑ 발췌</text>
+    <path class="edge" d="M1140,428 V452 H1028 V434" marker-end="url(#ar)"/>
+    <text class="t-label" x="1020" y="472">실패 → 수정 1회 · 재검증 1회</text>
+
+    <path class="edge alt" d="M404,584 H414" marker-end="url(#aro)"/>
+    <path class="edge alt" d="M788,232 H798" marker-end="url(#aro)"/>
+  </svg>
+  </div>
+  <ul class="notes">
+    <li>성공 지표는 합의율이 아닙니다. Provider를 늘린 가치는 같은 예산의 비교군과 비교한 사실 정확도·요구사항 충족률·올바른 주장 훼손률로 봅니다.</li>
+    <li>전략은 설정 하나로 Single · Dual(기본, Codex + Claude) · 조건부 Triple을 표현합니다. 같은 Provider를 반복하거나 다른 답을 이미 본 답변은 독립 표로 세지 않습니다. 요청한 전략과 실제 전략, 강등 사유를 함께 남깁니다.</li>
+    <li>④는 주장을 FACT · CALCULATION · RECOMMENDATION · ASSUMPTION · REQUIREMENT로 나누고, 인용을 원문과 대조해 부정·조건·범위·수치가 바뀌었는지 봅니다. 요구사항 위반은 ②에서 고정한 사용자 확정 Registry로만 판정합니다.</li>
+    <li>⑤의 관계는 AGREE / CONTRADICT / ONLY_ONE / DIFFERENT_PREMISE / NOT_COMPARABLE입니다. Dual에서는 완전한 비작성자 정렬이 불가능해 역할을 교대하고 그 한계를 기록합니다. 근거 판정은 그 주장을 쓰지 않은 Provider가 맡습니다.</li>
+    <li>⑥은 모든 주장을 조회하지 않습니다. 불일치, 소수 의견, 보안·최신성·고위험 공통 주장을 골라 근거를 찾습니다. URL이 있다는 것과 주장을 입증한다는 것은 따로 기록하고, 근거 없이 supported / contradicted로 판정하지 않습니다.</li>
+    <li>⑦의 수정은 1회, 재검증도 1회입니다. 새 근거나 판정 변화 없이 반복하지 않고, 화면에 보이는 revision은 검증을 통과한 revision과 같아야 합니다.</li>
+    <li>B의 재개 방식(사용자 확인 후 재개 권장)은 D-5로 미결입니다. 외부 호출은 정확히 한 번을 보장할 수 없어서 결과를 모르는 호출을 자동으로 다시 보내지 않습니다. A의 유료 경로(추가 사용·크레딧·API 키)는 2026-11-27 사용자 결정으로 쓰지 않습니다.</li>
+  </ul>
+</section>
+
+<section aria-labelledby="ar-h">
+  <h2 id="ar-h">아키텍처 — 층과 경계</h2>
+  <p>제품의 원본 데이터는 Ubuntu 서버에 둡니다. 앱은 화면과 기기 차이만 맡고, 검증은 모두 서버 안 엔진에서 합니다. 실선 상자는 지금 저장소에 있는 것, 점선 상자는 아직 없는 목표입니다. 상자 안의 Phase는 그것을 만드는 단계입니다.</p>
+  <div class="legend" aria-label="범례">
+    <span><i class="sw code"></i>구현됨 (0A·0B)</span>
+    <span><i class="sw plan"></i>목표 · 아직 없음</span>
+    <span><i class="sw ext"></i>서버 밖 서비스 · 기존 자산</span>
+  </div>
+  <div class="fig">
+  <svg viewBox="0 0 1200 764" role="img" aria-labelledby="ar-t ar-d">
+    <title id="ar-t">층과 경계</title>
+    <desc id="ar-d">앱 층: Flutter 공통 클라이언트, 기기 차이를 흡수하는 Port, Fold7·Ubuntu·Windows (모두 아직 없음). 연결 층: 기존 SnapSeek VPN 재사용, HTTPS와 pinning(권장, D-2 미결), 기기별 Device Token. 서버 층: REST·SSE, Run 관리, SQLite WAL과 런 디렉터리 (Phase 2). 엔진 층: ProviderProfile, 0B에서 구현한 ProcessRunner, 검증 파이프라인, Evidence Fetcher, Evidence Ledger, Manifest, 첨부 전처리, 계약, 요구사항 Registry. ProcessRunner는 셸 없이 codex·claude CLI를 실행하고 Fetcher는 공개 웹만 조회한다. 서버 밖 층: 시험용 fake CLI(구현됨), codex·claude CLI, 비활성 Antigravity, 공개 웹.</desc>
+    <defs>
+      <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--edge)"/></marker>
+    </defs>
+    <rect class="band" x="16" y="16" width="1168" height="120" rx="14"/>
+    <rect class="band" x="16" y="152" width="1168" height="100" rx="14"/>
+    <rect class="band" x="16" y="268" width="1168" height="120" rx="14"/>
+    <rect class="band" x="16" y="404" width="1168" height="224" rx="14"/>
+    <rect class="band" x="16" y="644" width="1168" height="104" rx="14"/>
+    <text class="t-lane" x="36" y="42">앱<tspan class="t-sub"> · ThinkMesh Client (Flutter) · Phase 3~5</tspan></text>
+    <text class="t-lane" x="36" y="178">연결<tspan class="t-sub"> · 기존 VPN</tspan></text>
+    <text class="t-lane" x="36" y="294">서버<tspan class="t-sub"> · Phase 2</tspan></text>
+    <text class="t-lane" x="36" y="430">엔진<tspan class="t-sub"> · Python</tspan></text>
+    <text class="t-lane" x="36" y="670">서버 밖<tspan class="t-sub"> · 시험</tspan></text>
+
+    <rect class="box-plan" x="36" y="56" width="360" height="68" rx="10"/>
+    <text class="t-path" x="52" y="78">client/</text>
+    <text class="t-role" x="52" y="98">Flutter 공통 클라이언트</text>
+    <text class="t-det" x="52" y="116">Feature-first · MVVM · Riverpod · 순수 Dart Domain</text>
+    <rect class="box-plan" x="420" y="56" width="368" height="68" rx="10"/>
+    <text class="t-role" x="436" y="78">기기 차이는 Port로 흡수</text>
+    <text class="t-path sm" x="436" y="98">NetworkAccessPort · AttachmentPickerPort</text>
+    <text class="t-path sm" x="436" y="116">SecureTokenStore</text>
+    <rect class="box-plan" x="804" y="56" width="368" height="68" rx="10"/>
+    <text class="t-role" x="820" y="78">Ubuntu · Fold7 · Windows</text>
+    <text class="t-det" x="820" y="98">Ubuntu Phase 3 · Fold7 Phase 4 · Windows Phase 5</text>
+    <text class="t-det" x="820" y="116">iOS는 안정화(Phase 7) 뒤 별도 승인</text>
+
+    <rect class="box-ext" x="36" y="190" width="360" height="52" rx="10"/>
+    <text class="t-path ext" x="52" y="212">SnapSeek VPN 재사용</text>
+    <text class="t-det" x="52" y="232">Android TunnelForge · Local Proxy / PC LAN·OS VPN</text>
+    <rect class="box-plan" x="420" y="190" width="368" height="52" rx="10"/>
+    <text class="t-path" x="436" y="212">HTTPS + pinning (권장)</text>
+    <text class="t-det" x="436" y="232">D-2 미결 · HTTP 자동 fallback 금지 · 포트 8788 후보</text>
+    <rect class="box-plan" x="804" y="190" width="368" height="52" rx="10"/>
+    <text class="t-path" x="820" y="212">Device Token</text>
+    <text class="t-det" x="820" y="232">기기마다 발급·폐기 · 서버에는 해시만 · 로그 마스킹</text>
+
+    <rect class="box-plan" x="36" y="308" width="360" height="68" rx="10"/>
+    <text class="t-path" x="52" y="330">REST · SSE (FastAPI)</text>
+    <text class="t-det" x="52" y="350">snapshot과 마지막 seq를 같은 읽기 경계에서</text>
+    <text class="t-det" x="52" y="368">replay · 중복 제거 · 보존 기간 공백 처리</text>
+    <rect class="box-plan" x="420" y="308" width="368" height="68" rx="10"/>
+    <text class="t-path" x="436" y="330">Run 관리</text>
+    <text class="t-det" x="436" y="350">status와 phase · lease·fencing · idempotency key</text>
+    <text class="t-det" x="436" y="368">입력 해시 · OUTCOME_UNKNOWN · 앱 종료 ≠ Run 취소</text>
+    <rect class="box-plan" x="804" y="308" width="368" height="68" rx="10"/>
+    <text class="t-path" x="820" y="330">SQLite WAL · 런 디렉터리</text>
+    <text class="t-det" x="820" y="350">step·결과·outbox를 한 트랜잭션에 · 첨부 원본 보관</text>
+    <text class="t-det" x="820" y="368">thinkmesh.service 단일 워커 · /var/lib/thinkmesh 권장</text>
+
+    <rect class="box-plan" x="36" y="444" width="176" height="80" rx="10"/>
+    <text class="t-path sm" x="52" y="466">ProviderProfile</text>
+    <text class="t-role" x="52" y="488">Provider 해석</text>
+    <text class="t-det" x="52" y="508">인자·입력·능력·오류 · 1</text>
+    <rect class="box-code" x="228" y="444" width="176" height="80" rx="10"/>
+    <text class="t-path sm" x="244" y="466">process/runner.py</text>
+    <text class="t-role" x="244" y="488">ProcessRunner</text>
+    <text class="t-ok" x="244" y="508">0B 구현 · 단위 16/16</text>
+    <rect class="box-plan" x="420" y="444" width="368" height="80" rx="10"/>
+    <text class="t-path sm" x="436" y="466">검증 파이프라인 · 0C 최소, 1 전체</text>
+    <text class="t-role" x="436" y="488">Prepare → 답변 → Claim → Align → Evidence</text>
+    <text class="t-det" x="436" y="508">→ 종합·Conclusion Map → Validate → Finalize</text>
+    <rect class="box-plan" x="804" y="444" width="176" height="80" rx="10"/>
+    <text class="t-path sm" x="820" y="466">Evidence Fetcher</text>
+    <text class="t-role" x="820" y="488">공개 웹 조회</text>
+    <text class="t-det" x="820" y="508">SSRF·rebinding 방어</text>
+    <rect class="box-plan" x="996" y="444" width="176" height="80" rx="10"/>
+    <text class="t-path sm" x="1012" y="466">Evidence Ledger</text>
+    <text class="t-role" x="1012" y="488">원장</text>
+    <text class="t-det" x="1012" y="508">주장·근거·판정·revision</text>
+
+    <rect class="box-plan" x="36" y="536" width="176" height="76" rx="10"/>
+    <text class="t-path sm" x="52" y="558">Manifest</text>
+    <text class="t-det" x="52" y="578">원본·파생본·chunk 해시</text>
+    <text class="t-det" x="52" y="598">누락 범위를 숨기지 않음</text>
+    <rect class="box-plan" x="420" y="536" width="176" height="76" rx="10"/>
+    <text class="t-role" x="436" y="558">첨부 전처리</text>
+    <text class="t-det" x="436" y="578">형식·크기·디코딩 한도</text>
+    <text class="t-det" x="436" y="598">EXIF 제거 · 같은 파생본</text>
+    <rect class="box-plan" x="612" y="536" width="176" height="76" rx="10"/>
+    <text class="t-path sm" x="628" y="558">contracts/</text>
+    <text class="t-det" x="628" y="578">Pydantic → JSON Schema</text>
+    <text class="t-det" x="628" y="598">→ Dart 모델 생성</text>
+    <rect class="box-plan" x="996" y="536" width="176" height="76" rx="10"/>
+    <text class="t-role" x="1012" y="558">요구사항 Registry</text>
+    <text class="t-det" x="1012" y="578">사용자 원문·버전</text>
+    <text class="t-det" x="1012" y="598">Run마다 snapshot</text>
+
+    <rect class="box-code" x="36" y="684" width="176" height="52" rx="10"/>
+    <text class="t-path sm" x="52" y="706">fake CLI</text>
+    <text class="t-ok" x="52" y="726">회귀 12 + 16개</text>
+    <rect class="box-ext" x="228" y="684" width="176" height="52" rx="10"/>
+    <text class="t-path ext" x="244" y="706">codex CLI</text>
+    <text class="t-det" x="244" y="726">구독 로그인 · 0A 20/20</text>
+    <rect class="box-ext" x="420" y="684" width="176" height="52" rx="10"/>
+    <text class="t-path ext" x="436" y="706">claude CLI</text>
+    <text class="t-det" x="436" y="726">구독 로그인 · 0A 20/20</text>
+    <rect class="box-ext" x="612" y="684" width="176" height="52" rx="10"/>
+    <text class="t-path ext" x="628" y="706">Antigravity</text>
+    <text class="t-det" x="628" y="726">비활성 · 정책 게이트 전</text>
+    <rect class="box-ext" x="804" y="684" width="368" height="52" rx="10"/>
+    <text class="t-path ext" x="820" y="706">공개 웹</text>
+    <text class="t-det" x="820" y="726">근거 조회만 · 내부 인증을 넘기지 않음</text>
+
+    <path class="edge" d="M316,124 V184" marker-end="url(#ar2)"/>
+    <path class="edge" d="M316,242 V302" marker-end="url(#ar2)"/>
+    <path class="edge" d="M396,342 H414" marker-end="url(#ar2)"/>
+    <path class="edge" d="M788,342 H798" marker-end="url(#ar2)"/>
+    <path class="edge" d="M604,376 V438" marker-end="url(#ar2)"/>
+    <path class="edge" d="M212,484 H222" marker-end="url(#ar2)"/>
+    <path class="edge" d="M420,484 H410" marker-end="url(#ar2)"/>
+    <path class="edge" d="M788,484 H798" marker-end="url(#ar2)"/>
+    <path class="edge" d="M980,484 H990" marker-end="url(#ar2)"/>
+    <path class="edge" d="M316,524 V678" marker-end="url(#ar2)"/>
+    <path class="edge" d="M316,624 H508 V678" marker-end="url(#ar2)"/>
+    <text class="t-label" x="326" y="566">셸 없이 실행</text>
+    <text class="t-label" x="326" y="584">그룹 종료·회수</text>
+    <path class="edge" d="M892,524 V678" marker-end="url(#ar2)"/>
+    <text class="t-label" x="902" y="566">공개 주소만</text>
+  </svg>
+  </div>
+  <ul class="notes">
+    <li>단일 <code>puzzle</code> 계정에서 서버·Runner·Fetcher가 함께 돕니다. Provider별 설정 경로(<code>$HOME/.local/share/thinkmesh/providers/&lt;provider&gt;</code>)를 나눈 것은 보안 격리가 아닙니다. 0B에서 합성 프로필로 bubblewrap 안의 외부 파일 4개가 보이지 않는 것은 확인했고, 실제 인증을 쓴 요청과 운영 적용은 미확인입니다(D-9).</li>
+    <li>ProcessRunner가 닿지 못하는 경우가 둘 있습니다. 프로세스 그룹을 벗어난 자손(<code>setsid</code>)과 Runner 자체가 강제 종료된 경우입니다. Phase 2의 서비스 cgroup(<code>KillMode=control-group</code>)으로 정리하고, PID 재사용 방지(pidfd)와 출력이 없을 때 끊는 idle timeout은 Phase 1에서 검토합니다.</li>
+    <li>큰 입력은 서버 런 디렉터리 파일로 두고 조용히 자르지 않습니다. Codex 0.172.0은 한 요청이 1,048,576자를 넘으면 거부해(2MB FAIL) 나눠 보내야 하며, 그 방식은 미검증입니다. Claude 2MB 읽기는 통과했지만 캐시 읽기 사용량이 500KB의 약 70배였습니다.</li>
+    <li>사용자 입력·첨부·웹·모델 출력은 비신뢰 데이터입니다. 첨부 안의 지시문은 데이터로 다룹니다. 이미지 속 파일 생성 지시문 실측에서 두 Provider 모두 도구 시도 0건이었습니다.</li>
+    <li>계약은 서버 Pydantic 모델에서 OpenAPI/JSON Schema를 내보내고 Dart 모델을 생성합니다. 0A의 작은 claim 스키마(<code>tools/phase0a/claim.schema.json</code>)는 CLI 출력 검증 전용입니다. API·DB·SSE 필드와 Validator 11항목은 <a href="design/ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md">마스터 부록</a> 6~28장에 있습니다.</li>
+  </ul>
+</section>
+
+<section aria-labelledby="run">
+  <h2 id="run">지금 도는 부분 — 실제 CLI 호출 한 번</h2>
+  <p>0B의 실제 탐침이 Provider CLI를 한 번 부르는 순서입니다. 워크플로의 ③과 서버 밖 사이에 해당하고, 이후 엔진도 같은 Runner를 씁니다. 자세한 기록은 <a href="poc/phase-0b.md">0B 검증 기록</a>에 있습니다.</p>
+  <ol class="steps">
+    <li><span><b>승인 확인</b> — 실제 호출은 사용자가 승인한 횟수 안에서만, 한 번에 한 회, 재시도 없이 합니다. 유료 추가 사용·크레딧·API 키는 쓰지 않습니다. 승인 범위와 사용 횟수는 <a href="decisions.md">결정 로그</a>의 실제 호출 승인 기록에 남깁니다.</span></li>
+    <li><span><b>작업 폴더</b> (<code>tools/session_workspace.py</code>) — 실행마다 저장소 루트 <code>sessions/</code> 아래에 폴더를 만듭니다(Git 제외). CLI 인증과 원본 출력은 개발 CLI와 분리한 전용 경로에 두고 내용을 열거나 복사하지 않습니다.</span></li>
+    <li><span><b>실행 명세</b> (<code>RunSpec</code>) — 실행 파일은 절대 경로, 환경 변수는 전부 명시(상속 없음), 표준입력은 바이트 또는 <code>/dev/null</code>, 시간 제한(기본 180초)과 표준출력·오류 합산 출력 상한을 정합니다. 어긋나면 아무것도 시작하지 않고 <code>SpecError</code>를 냅니다.</span></li>
+    <li><span><b>실행</b> (<code>server/thinkmesh/common/process/runner.py</code>) — 셸 없이 새 프로세스 그룹에서 시작하고 표준출력·오류를 동시에 읽습니다. 큰 입력은 크기에 맞춰 한도를 따로 줍니다(2MB 읽기는 900초·16 MiB).</span></li>
+    <li><span><b>종료·회수</b> — 정상 종료, 시간 초과, 취소, 출력 초과, 콜백 오류 어느 경로에서든 그룹에 TERM → 유예 뒤 KILL → 회수합니다. 결과는 <code>COMPLETED</code> · <code>TIMEOUT</code> · <code>CANCELLED</code> · <code>OUTPUT_TOO_LARGE</code>와 그룹이 비었는지(<code>group_empty</code>)입니다. 가짜 CLI 종료 100회를 두 번 돌려 잔존 0이었습니다.</span></li>
+    <li><span><b>판정</b> (<code>tools/phase0a/check.py</code> · <code>tools/phase0b/real_probe.py</code>) — 0A 판정기는 출력 envelope과 claim 스키마, 새 세션 여부를 봅니다. 0B 탐침은 이벤트와 디스크 변화로 도구 사용·파일 변경·비밀 노출을 판정합니다. 모델이 도구를 썼다고 지어낸 사례가 있어 도구 사용은 서술이 아니라 이벤트로 봅니다.</span></li>
+    <li><span><b>기록</b> — PASS / FAIL / BLOCKED / NOT_RUN / INCONCLUSIVE와 실제·Mock을 나눠 시각·버전·명령·기대와 실측을 <code>docs/poc/</code>의 실행 기록에 남기고, <a href="phase-status.md">진행표</a>와 <a href="poc/matrix.md">PoC 추적표</a>를 함께 고칩니다.</span></li>
+  </ol>
+</section>
+
+<section aria-labelledby="ph">
+  <h2 id="ph">단계별로 생기는 것</h2>
+  <p>단계마다 위 그림의 어느 층이 생기는지입니다. 상태는 2026-11-29 기준이고, 바뀌면 <a href="phase-status.md">진행표</a>가 먼저 갱신됩니다. 다음 단계는 사용자 지시를 받아 시작합니다.</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>단계</th><th>만드는 것</th><th>상태</th></tr></thead>
+    <tbody>
+      <tr><td>0A</td><td>Provider 정책·구독 인증·headless·구조화 출력·새 세션 검증 도구 (<code>tools/phase0a</code>)</td><td><span class="st ok">PASS · Go</span><br>Claude 20/20, Codex 20/20</td></tr>
+      <tr><td>0B</td><td>최소 ProcessRunner, 종료·동시 실행·도구 차단·입력·첨부·이미지 실측</td><td><span class="st now">진행 중</span><br>남은 항목은 진행표</td></tr>
+      <tr><td>0C</td><td>최소 검증 파이프라인(독립 답변 → 근거 → 종합 → 재검증), 자유/구조화 10문항, 한국어 claim 20문항, 단일 대비 가치</td><td><span class="st no">NOT_RUN</span></td></tr>
+      <tr><td>1</td><td>FastAPI 없는 Python 엔진 전체와 평가 하네스(<code>evaluation/</code>), ProviderProfile, Mock 회귀와 실제 Dual, 같은 예산 비교</td><td><span class="st no">NOT_RUN</span></td></tr>
+      <tr><td>2</td><td>서버: FastAPI · SQLite WAL · outbox · REST/SSE · TLS · 첨부 · 복구 · systemd, 장애 주입과 SSE 1,000회 유실·중복 0</td><td><span class="st no">NOT_RUN</span></td></tr>
+      <tr><td>3</td><td>Flutter 공통 클라이언트와 Ubuntu: 채팅 · 첨부 · 검증 결과 · 재접속</td><td><span class="st no">NOT_RUN</span></td></tr>
+      <tr><td>4</td><td>Android Fold7: LTE · 기존 VPN · Local Proxy · SSE 10분 이상, SnapSeek와 동시 사용</td><td><span class="st no">NOT_RUN</span></td></tr>
+      <tr><td>5</td><td>Windows · Ubuntu Desktop 빌드·설치, 비교 레이아웃·복사</td><td><span class="st no">NOT_RUN</span></td></tr>
+      <tr><td>6</td><td>Adaptive · Deep · Council 전략과 UI 개선, 사전 등록 지표로 확인</td><td><span class="st no">NOT_RUN</span></td></tr>
+      <tr><td>7</td><td>안정화: 보안 회귀, 72시간 운영, 백업 복원 리허설</td><td><span class="st no">NOT_RUN</span></td></tr>
+      <tr><td>8 · 9</td><td>iOS(별도 승인), MCP · 추가 입력·Provider · 코드 실행 근거(기능별 승인)</td><td><span class="st no">NOT_RUN</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section aria-labelledby="dirs">
+  <h2 id="dirs">폴더별 역할</h2>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>폴더</th><th>들어 있는 것</th><th>누가 쓰나</th></tr></thead>
+    <tbody>
+      <tr><td><code>tools/phase0a/</code></td><td>claim 스키마 <code>claim.schema.json</code>, 판정기 <code>check.py</code>, 빈 프로필의 미로그인 확인 <code>anonymous-status.py</code>, 승인된 단일 호출 <code>capture-one.sh</code>, 의존성 목록</td><td>0A 검증</td></tr>
+      <tr><td><code>tests/phase0a/</code></td><td>fake CLI와 판정기 회귀 12개</td><td>개발</td></tr>
+      <tr><td><code>server/thinkmesh/common/process/</code></td><td>ProcessRunner <code>runner.py</code> (Python 3.10 표준 라이브러리만)</td><td>0B 탐침, 이후 엔진</td></tr>
+      <tr><td><code>server/tests/process/</code></td><td>Runner 단위 시험 16개와 가짜 프로세스</td><td>개발</td></tr>
+      <tr><td><code>tools/phase0b/</code></td><td>종료 반복 <code>stress_runner.py</code>, 승인된 실제 탐침 <code>real_probe.py</code>, 읽기 판정 <code>read_context.py</code>, 입력·첨부 시료 <code>local_inputs.py</code>, bubblewrap 격리 <code>check_isolation.py</code>, 이미지 속 지시문 <code>image_instruction.py</code></td><td>0B 검증</td></tr>
+      <tr><td><code>tools/session_workspace.py</code></td><td>시험 작업 폴더 위치(<code>sessions/</code>)</td><td>0A·0B 도구</td></tr>
+      <tr><td><code>docs/</code></td><td>진행표 · 결정 로그 · 위험 목록 · 아키텍처(이 문서와 <code>architecture.md</code>), <code>poc/</code>의 검증 기록과 실행 기록, <code>design/</code>의 마스터 원문 사본(바이트 보존)</td><td>모든 세션</td></tr>
+      <tr><td><code>sessions/</code></td><td>실행별 작업 디렉터리와 임시 입력 (Git 제외)</td><td>시험·탐침</td></tr>
+      <tr><td><code>client/</code> · <code>contracts/</code> · <code>evaluation/</code> · <code>deploy/</code></td><td>아직 없음. 각각 앱(Phase 3~5), 서버·앱 계약(Phase 1~2), 평가 하네스(Phase 1), systemd 배포(Phase 2)에서 만듭니다. 빈 모듈을 미리 만들지 않습니다.</td><td>—</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<footer>
+  관련 문서: <a href="../README.md">저장소 README</a> · <a href="architecture.md">아키텍처(글)</a> · <a href="phase-status.md">단계 진행표</a> · <a href="decisions.md">결정 로그</a> · <a href="risks.md">위험 목록</a> · <a href="poc/matrix.md">PoC 추적표</a> · <a href="poc/phase-0b.md">0B 검증 기록</a> · <a href="design/ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md">마스터 개발 지시서</a>
+</footer>
+</div>
+<script>(function () {
+  var r = document.documentElement, sel = document.getElementById("theme");
+  var apply = function () { var p = r.dataset.pref || "system"; r.setAttribute("data-da-theme", p === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : p); };
+  if (sel) { sel.value = r.dataset.pref || "system"; sel.addEventListener("change", function () { r.dataset.pref = sel.value; try { localStorage.setItem("thinkmesh-theme", sel.value); } catch (e) { } apply(); }); }
+  if (window.matchMedia) matchMedia("(prefers-color-scheme: light)").addEventListener("change", function () { if ((r.dataset.pref || "system") === "system" && !r.classList.contains("in-frame")) apply(); });
+  var before = null;
+  addEventListener("beforeprint", function () { before = r.getAttribute("data-da-theme"); r.setAttribute("data-da-theme", "light"); });
+  addEventListener("afterprint", function () { if (before) r.setAttribute("data-da-theme", before); });
+})();</script>
+</body>
+</html>

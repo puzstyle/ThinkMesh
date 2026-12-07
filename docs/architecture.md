@@ -2,6 +2,8 @@
 
 제품의 원본 데이터는 Ubuntu 서버에 둔다. 하나의 N-Provider 엔진에서 Single, 기본 Dual(Codex + Claude), 조건부 Triple을 설정으로 표현한다. Provider 수 증가의 가치는 동일 예산 비교군에 대한 사실 정확도·요구사항 충족률·올바른 주장 훼손률로 평가한다. 저장소에는 0A의 출력 형식 검증 PoC와 0B에서 추가한 최소 ProcessRunner(`server/thinkmesh/common/process/`)가 있다.
 
+같은 내용을 그림으로 정리한 판은 [architecture.html](architecture.html)이다. 두 문서가 다르면 이 글과 [진행표](phase-status.md)를 따른다.
+
 | 경계 | 책임과 제약 |
 |---|---|
 | ThinkMesh Client | Flutter Android(Fold7)·Ubuntu·Windows. Feature-first/Clean Architecture, MVVM, Riverpod, Repository, 순수 Dart Domain, 복합 동작에만 UseCase. 채팅·검증 결과·첨부·재접속을 처리한다. iOS는 안정화 이후다. |

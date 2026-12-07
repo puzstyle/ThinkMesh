@@ -78,5 +78,6 @@ Antigravity는 비활성이다.
 | 2026-11-29 13:50 KST | docs/phase-status.md | Windows 개발 PC 세션이 Codex 본문 전달 결과를 요약·0B 상태·남은 결정에 반영. 서버 원본 기록으로 Codex 실제 3회(각 기록 폴더 1회)와 판정 대조, 회귀 12/12·16/16 PASS, 잔존 프로세스 0. 모델 호출 0회. |
 | 2026-11-29 14:10~14:16 KST | tools/phase0b/real_probe.py(`images`), docs/decisions.md·phase-status.md·risks.md, docs/poc/phase-0b.md·matrix.md, 새 docs/poc/phase0b-images-2026-11-29.txt | Windows 개발 PC 세션. 빈 프로필 형식 점검(검증 불가 기록), Mock 13/13·실행 전 거부 2/2(임시 폴더 삭제), 회귀 12/12·16/16 PASS. 실제 이미지 판독 Claude·Codex 각 1회 PASS(10/10, 환각 0, 도구 0). Claude 최초 INCONCLUSIVE는 판정기의 overageStatus 오인 버그로, 수정 후 Mock 재확인과 원본 재판정. 잔존 프로세스 0, 재시도 0회. |
 | 2026-11-29 14:27 KST | tools/phase0b/{real_probe,read_context,image_instruction}.py, docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-image-instruction-2026-11-29.txt | 도구를 끈 Q&A에서 파일 생성 지시가 적힌 PNG를 실제 Claude·Codex가 정확히 판독. 도구 시도·작업 폴더 변경 0건, 각 1/1회 PASS. Mock 12/12와 회귀 28/28 PASS. |
+| 2026-12-07 KST | 새 docs/architecture.html, README·docs/architecture.md 링크 | 사용자 요청으로 상위 폴더의 `architecture.html`과 같은 사내 DA 테마(다크·라이트) 형식의 아키텍처·워크플로 문서를 추가. 내용은 11-29 진행표 기준이며 구현됨(0A 판정기, 0B ProcessRunner·fake CLI)과 목표를 범례로 구분. DA 테마 `check_ui.py` 경고 0건, 헤드리스 Chrome으로 다크·라이트 렌더 확인. 코드·시험 변경 없음, 모델 호출 0회. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.

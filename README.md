@@ -29,6 +29,7 @@ python3 tools/phase0b/stress_runner.py --iterations 100
 | [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) | 공통 작업 규칙과 재개 순서 |
 | [마스터 개발 지시서](ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md) · [원본 보존 사본](docs/design/ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md) | 상단 지시와 상세 설계·검토 기록 |
 | [아키텍처](docs/architecture.md) · [결정 로그](docs/decisions.md) · [위험 목록](docs/risks.md) | 확정사항, 권고, 충돌 해소 및 잔여 위험 |
+| [아키텍처·워크플로 그림(HTML)](docs/architecture.html) | 질문 한 건의 검증 흐름, 층과 경계, 구현된 부분과 목표의 구분, 폴더별 역할 |
 | [단계 진행표](docs/phase-status.md) · [전체 PoC 추적표](docs/poc/matrix.md) | 현재 상태와 단계별 통과 조건 |
 | [0B 검증 기록](docs/poc/phase-0b.md) | ProcessRunner 구현, 종료 검증, 남은 0B 항목 |
 | [0A 검증 기록](docs/poc/phase-0a.md) · [공식 정책 검토](docs/poc/policy.md) · [대상 서버 절차](docs/poc/target.md) | 실제로 확인한 항목, 차단 사유, 승인 후 사용할 명령 |
