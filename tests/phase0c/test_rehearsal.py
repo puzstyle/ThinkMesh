@@ -24,7 +24,10 @@ import score  # noqa: E402
 
 
 async def no_network_preflight(provider, binary, profile, workspace, env):
-    """The real preflight makes a TLS handshake to the provider; the rehearsal stays offline."""
+    """The real preflight makes a TLS handshake to the provider; the rehearsal stays offline.
+
+    It keeps the real one's footprint: a fixed sandbox-preflight folder that must not exist yet."""
+    (workspace / "sandbox-preflight").mkdir()
     return {"ok": True, "stub": True}
 
 

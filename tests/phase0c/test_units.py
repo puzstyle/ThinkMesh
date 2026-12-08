@@ -370,6 +370,18 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual((rec["status"], rec["delivered_revision"], rec["validated_revision"]),
                          ("COMPLETED_WITH_ISSUES", 2, None))
 
+    def test_item11_flags_only_unhedged_statements_of_fact(self):
+        by_alias = {"A1": {"importance": "low"}}
+        verdicts = {"A1": {"verdict": "PARTIAL"}}
+        body = ("지원은 2027년 4월에 끝난다. 이 주장은 검증에서 일부만 뒷받침되었습니다. OS 업그레이드를 계획하세요. "
+                "종료일은 확인이 필요한 정보입니다.")
+        entries = [("fact", "지원은 2027년 4월에 끝난다"), ("uncertainty", "이 주장은 검증에서 일부만 뒷받침되었습니다"),
+                   ("recommendation", "OS 업그레이드를 계획하세요"), ("conclusion", "종료일은 확인이 필요한 정보입니다")]
+        final = {"final_markdown": body, "conclusion_map": [
+            {"text": t, "kind": k, "supported_by": ["A1"], "conditions": []} for k, t in entries]}
+        found = pipeline.server_findings(final, by_alias, verdicts)
+        self.assertEqual([(f["item"], f["text"]) for f in found], [(11, "지원은 2027년 4월에 끝난다")])
+
     def test_degraded_align_and_stop(self):
         rec = run(pipeline.run_question(self.Q, fake_stage1(), FakeCaller(align_ok=False), "claude", "d", seed=3))
         self.assertTrue(any(d.startswith("align SCHEMA_MISMATCH") for d in rec["degradations"]))

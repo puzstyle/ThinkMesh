@@ -78,7 +78,9 @@ async def open_provider(ctx, provider, workspace):
     if not await real_probe.logged_in(provider, binary, env, str(scratch)):
         return f"{provider}: subscription login unconfirmed"
     version = (await real_probe.quick([binary, "--version"], env, str(scratch))).stdout.decode().strip()
-    report = await ctx.preflight(provider, binary, Path(profile), workspace, env)
+    # The preflight builds a fixed sandbox-preflight folder, so each provider gets its own parent; the
+    # pipeline opens both providers in one workspace.
+    report = await ctx.preflight(provider, binary, Path(profile), scratch, env)
     if not report.get("ok"):
         return f"{provider}: sandbox preflight failed {json.dumps(report)}"
     ctx.envs[provider] = env

@@ -10,6 +10,7 @@ caller(stage, provider, prompt, schema, search) runs one call and returns its re
 cli.Stop on a stop code, which ends the question (and the batch) without another call.
 """
 import random
+import re
 from urllib.parse import urlsplit
 
 import claims as claimlib
@@ -22,6 +23,15 @@ SERVER_PREFIX = {"claude": "C-", "codex": "X-"}
 VERIFY_TYPES = {"FACT", "CALCULATION", "ASSUMPTION", "REQUIREMENT"}
 ROUTE_CAP = 6
 MAX_CALLS = 7
+# Item 11 applies to sentences that state something as true; an "uncertainty" or "recommendation"
+# entry is not one. Korean answers often hedge without a modal ending, so these count as hedges too.
+ASSERTIVE_KINDS = {"fact", "conclusion"}
+HEDGE = re.compile(r"확인(?:이|은|을)?\s*필요|확인해야|확인되지|확실하지|불확실|검증되지|일부만|확정(?:하지|되지|할\s*수\s*없|적이지)"
+                   r"|단정(?:하지|할\s*수\s*없)|알\s*수\s*없|추정|미확인|\bunverified\b|\buncertain\b", re.I)
+
+
+def _hedged(text):
+    return "modality" in claimlib.present(text) or bool(HEDGE.search(text))
 
 
 def _url_key(url):
@@ -135,7 +145,8 @@ def server_findings(final, by_alias, verdicts):
         referenced.update(entry["supported_by"])
         for cid in entry["supported_by"]:
             v = verdicts.get(cid)
-            if v and v["verdict"] in ("INSUFFICIENT", "PARTIAL") and "modality" not in claimlib.present(entry["text"]):
+            if v and v["verdict"] in ("INSUFFICIENT", "PARTIAL") and entry.get("kind") in ASSERTIVE_KINDS \
+                    and not _hedged(entry["text"]):
                 findings.append({"item": 11, "finding": f"{cid} is {v['verdict']} but the sentence reads as certain",
                                  "text": entry["text"]})
     for cid, v in verdicts.items():
