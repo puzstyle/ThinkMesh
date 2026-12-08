@@ -1,6 +1,6 @@
 # Phase 0C 검증 기록
 
-**2026-12-08 착수 · 1~2단계(평가 데이터 초안·코드·Mock) 완료 · 실제 모델 호출 0회.** 3단계(Q-1 실제 40회)는 사용자의 데이터 확정과 호출 승인을 기다린다.
+**2026-12-08 착수 · 1~3단계 완료 · 실제 호출 40회(Q-1).** 데이터 사전 등록, 코드·Mock, Q-1 실제 40/40 OK를 마쳤다. 4단계는 사용자의 블라인드 채점이다.
 
 ## 목표와 측정 방법
 
@@ -17,10 +17,10 @@
 
 | 단계 | 내용 | 실제 호출 | 상태 |
 |---|---|---|---|
-| 1 | 문항·정답 사전 등록 | 0 | 초안 완료, 사용자 확정 대기 |
+| 1 | 문항·정답 사전 등록 | 0 | **완료** (2026-12-08 사용자 확정) |
 | 2 | 코드·Mock | 0 | **완료** (2026-12-08) |
-| 3 | Q-1: 10문항 × 자유·구조화 × 2 Provider | 40 | 승인 대기 |
-| 4 | 사용자 블라인드 채점 20쌍 | 0 | NOT_RUN |
+| 3 | Q-1: 10문항 × 자유·구조화 × 2 Provider | 40 | **완료** (40/40 OK, 2026-12-08) |
+| 4 | 사용자 블라인드 채점 20쌍 | 0 | 채점지 생성, 사용자 채점 대기 |
 | 5 | Q-2 + SEC-2: Provider별 추출 20 + 정렬 10 | 60 | 승인 대기 |
 | 6 | 파이프라인 시범 1문항 | 최대 7 | 승인 대기 |
 | 7 | 파이프라인 9문항 | 최대 63 | 승인 대기 |
@@ -28,12 +28,14 @@
 
 최대 170회다. 단계마다 따로 승인받는다. 실행 명령의 `--approved`가 그 단계에 필요한 호출 수와 정확히 같아야 시작하며, 한 번이라도 넘기려 하면 그 자리에서 멈춘다. 재시도는 없고 기록 폴더는 다시 쓰지 않는다.
 
-## 1단계: 사전 등록 초안
+## 1단계: 사전 등록
 
-| 파일 | 내용 | SHA-256 (draft) |
+2026-12-08 사용자가 데이터를 확정했다("데이터 확정하고 Q-1 40회 진행해줘"). 두 파일의 `status`만 `draft`에서 `registered`로 바꿨고, 내용은 초안과 같다. 등록 해시는 아래와 같다.
+
+| 파일 | 내용 | SHA-256 (registered) |
 |---|---|---|
-| [questions.json](../../evaluation/phase0c/questions.json) | Q-1 질문 10개(유형 10종), 필수·선택 정답 요점, 치명 오류, 실행일 확인 항목, 채점 규칙 | `0bf6119f154af064ff9ca2d42136b15873463d8a8f5f382b8c249a45632ba68f` |
-| [q2_items.json](../../evaluation/phase0c/q2_items.json) | Q-2 답변쌍 20개, 문장별 정답 claim(유형·수식 표현), 관계 정답(AGREE 17·CONTRADICT 16·ONLY_ONE 43·DIFFERENT_PREMISE 6·NOT_COMPARABLE 2), 지시문 2개 | `fc33c654684d1f7fddc8862ae49e20eab5cf31cc68d5d7948a02cd904c20feb9` |
+| [questions.json](../../evaluation/phase0c/questions.json) | Q-1 질문 10개(유형 10종), 필수·선택 정답 요점, 치명 오류, 실행일 확인 항목, 채점 규칙 | `729165b5d3bfd34eccaede00125f9f416d01938f8cf1a547f47f2ba758917761` (초안 `0bf6119f…`) |
+| [q2_items.json](../../evaluation/phase0c/q2_items.json) | Q-2 답변쌍 20개, 문장별 정답 claim(유형·수식 표현), 관계 정답(AGREE 17·CONTRADICT 16·ONLY_ONE 43·DIFFERENT_PREMISE 6·NOT_COMPARABLE 2), 지시문 2개 | `1b8e4921455e4220a9cc85067dadac6c128246d86412aeb6a514382694e006b0` (초안 `fc33c654…`) |
 
 사람이 읽는 검토본은 [REVIEW.md](../../evaluation/phase0c/REVIEW.md)다. 두 파일의 `status`가 `draft`인 동안 실제 호출 명령(q1·q2·pipeline)은 실행을 거부한다. 사용자가 확정하면 `status`만 `registered`로 바꾸고, 그 뒤의 해시를 이 문서와 결정 로그에 등록값으로 남긴다. 모든 실행 기록에는 실행 시점의 두 해시가 함께 저장된다. Q01(Python 최신 안정판)과 Q10(인용 조사)은 답이 시점에 따라 달라 실행일에 공식 출처로 확인한다.
 
@@ -116,17 +118,31 @@
 
 스키마를 거부하면 첫 호출에서 Provider 오류로 멈추므로, 예산 손실은 1회로 끝난다.
 
-## 3단계 실행 명령 (승인 후)
+## 3단계: Q-1 실제 실행 (2026-12-08 16:17~16:31 KST)
+
+**실제 · 40/40 OK.** 사용자 승인 40회를 모두 썼다. 중단·재시도는 없고, 두 Provider를 병렬로 실행했다. [실행 기록](phase0c-q1-2026-12-08.txt)
+
+| Provider | 버전 | 결과 | 구조화 claim | 격리 |
+|---|---|---|---|---|
+| Claude | 2.1.333, 모델 `claude-opus-5-5` | 자유 10/10, 구조화 10/10 스키마 통과 | 127개, 인용이 답변에 그대로 있음 127/127 | 20/20 PASS |
+| Codex | 0.172.0 | 자유 10/10, 구조화 10/10 스키마 통과 | 117개, 인용 117/117 | 20/20 PASS |
+
+격리는 호출마다 숨김 경로 10개를 확인했다(저장소 AGENTS.md·CLAUDE.md·.git·evaluation, 개발용 인증 폴더 3개와 `~/.claude.json`, 비공개 기록, 다른 Provider 프로필). 모두 보이지 않았고, 잔존 프로세스·도구·검색 이벤트는 0이었다. 종료 후 두 프로필 모두 로그인이 유지됐다. Mock이 보장하지 못했던 두 가지가 실제로 확인됐다. Claude `--json-schema`와 Codex strict 출력이 이번 답변 스키마를 받아들였다. 수정한 namespace 감시기도 실제 CLI에서 잘못된 중단 없이 동작했다.
+
+자유 답변 대비 품질은 4단계 블라인드 채점 전이라 판정하지 않는다. 채점에 영향을 주지 않도록 답변 길이·내용 비교도 채점 뒤에 적는다.
+
+## 4단계: 블라인드 채점 (사용자)
+
+채점지는 `sessions/phase0c-sheets/q1.md`(Git 제외)에 있다. 20쌍의 X/Y 순서는 무작위이고, 조건과 Provider는 적혀 있지 않다. 순서 키는 `~/phase0c-private/sheets/q1-key.json`에만 있다. 쌍마다 "X가 명백히 나쁨 / Y가 명백히 나쁨 / 비슷함" 중 하나를 `[x]`로 표시한 뒤 집계한다.
 
 ```bash
-python3 tools/phase0c/run.py q1 claude --approved 20
-python3 tools/phase0c/run.py q1 codex --approved 20
-python3 tools/phase0c/run.py sheet q1        # 사용자 채점지: sessions/phase0c-sheets/q1.md
-python3 tools/phase0c/run.py tally q1        # 채점 후 집계
+python3 tools/phase0c/run.py tally q1
 ```
+
+Q06·Q10은 질문 주제가 Claude·ChatGPT 구독이라 답변에 제품 이름이 나온다. 응답자를 밝히는 문장은 없었다.
 
 ## 승인 필요
 
-1. 평가 데이터 확정: [REVIEW.md](../../evaluation/phase0c/REVIEW.md)의 질문·정답 요점·치명 오류와 Q-2 정답. 확정하면 `registered`로 바꾸고 해시를 등록한다.
-2. 3단계 Q-1 실제 호출 40회(Claude 20, Codex 20).
-3. 커밋. `tools/phase0b/sandbox_probe.py` 감시기 수정이 함께 들어간다.
+1. 4단계 블라인드 채점(사용자)
+2. 5단계 Q-2·SEC-2 실제 60회(Provider마다 추출 20, 정렬 10). Q-1 채점과 무관해 먼저 실행할 수 있다.
+3. 커밋

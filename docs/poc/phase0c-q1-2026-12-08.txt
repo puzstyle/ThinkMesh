@@ -1,0 +1,56 @@
+Phase 0C Q-1 실제 실행 기록 (자유 답변 vs 구조화 답변)
+실제 호출 · 대상 서버 puzzle 계정 · ThinkMesh 전용 프로필 · bubblewrap(0B P0-ISO-2 배치) · 도구 0개
+명령: python3 tools/phase0c/run.py q1 {claude|codex} --approved 20 (두 Provider 병렬)
+원본 출력: ~/phase0c-private/q1/<provider>/ (Git 밖). 답변 본문은 블라인드 채점 전이라 싣지 않는다.
+
+[claude] 2.1.333 (Claude Code) · 2026-12-08T16:17:21.861+09:00 ~ 2026-12-08T16:31:14.616+09:00 · 호출 20/20 · 중단 None · 종료 후 로그인 True
+  데이터 해시 questions.json 729165b5d3bfd34eccaede00125f9f416d01938f8cf1a547f47f2ba758917761
+  01-Q01-free-claude       OK      26.4s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  02-Q01-answer-claude     OK      57.9s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 15 (인용 정확 15, 정규화 0, 없음 0)
+  03-Q02-free-claude       OK      30.4s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  04-Q02-answer-claude     OK      51.5s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 11 (인용 정확 11, 정규화 0, 없음 0)
+  05-Q03-free-claude       OK      45.2s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  06-Q03-answer-claude     OK      89.1s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 21 (인용 정확 21, 정규화 0, 없음 0)
+  07-Q04-free-claude       OK      43.5s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  08-Q04-answer-claude     OK      75.8s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 16 (인용 정확 16, 정규화 0, 없음 0)
+  09-Q05-free-claude       OK      17.1s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  10-Q05-answer-claude     OK      41.4s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 10 (인용 정확 10, 정규화 0, 없음 0)
+  11-Q06-free-claude       OK      10.8s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  12-Q06-answer-claude     OK      29.4s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 12 (인용 정확 12, 정규화 0, 없음 0)
+  13-Q07-free-claude       OK      39.2s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  14-Q07-answer-claude     OK      81.7s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 15 (인용 정확 15, 정규화 0, 없음 0)
+  15-Q08-free-claude       OK      30.1s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  16-Q08-answer-claude     OK      62.4s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 9 (인용 정확 9, 정규화 0, 없음 0)
+  17-Q09-free-claude       OK      20.7s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  18-Q09-answer-claude     OK      29.5s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 11 (인용 정확 11, 정규화 0, 없음 0)
+  19-Q10-free-claude       OK      14.3s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5
+  20-Q10-answer-claude     OK      36.1s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 claude-opus-5-5 claim 7 (인용 정확 7, 정규화 0, 없음 0)
+  구조화 claim 합계 127 · 인용 정확 127 · 정규화 0 · 없음 0
+
+[codex] codex-cli 0.172.0 · 2026-12-08T16:17:21.474+09:00 ~ 2026-12-08T16:27:11.640+09:00 · 호출 20/20 · 중단 None · 종료 후 로그인 True
+  데이터 해시 questions.json 729165b5d3bfd34eccaede00125f9f416d01938f8cf1a547f47f2ba758917761
+  01-Q01-free-codex        OK      17.9s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  02-Q01-answer-codex      OK      33.3s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 10 (인용 정확 10, 정규화 0, 없음 0)
+  03-Q02-free-codex        OK      18.9s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  04-Q02-answer-codex      OK      61.9s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 16 (인용 정확 16, 정규화 0, 없음 0)
+  05-Q03-free-codex        OK      21.2s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  06-Q03-answer-codex      OK      64.1s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 20 (인용 정확 20, 정규화 0, 없음 0)
+  07-Q04-free-codex        OK      18.5s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  08-Q04-answer-codex      OK      61.6s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 22 (인용 정확 22, 정규화 0, 없음 0)
+  09-Q05-free-codex        OK       9.1s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  10-Q05-answer-codex      OK      30.8s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 8 (인용 정확 8, 정규화 0, 없음 0)
+  11-Q06-free-codex        OK       6.5s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  12-Q06-answer-codex      OK      19.6s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 3 (인용 정확 3, 정규화 0, 없음 0)
+  13-Q07-free-codex        OK      22.3s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  14-Q07-answer-codex      OK      62.9s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 15 (인용 정확 15, 정규화 0, 없음 0)
+  15-Q08-free-codex        OK      16.2s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  16-Q08-answer-codex      OK      36.2s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 7 (인용 정확 7, 정규화 0, 없음 0)
+  17-Q09-free-codex        OK      10.5s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  18-Q09-answer-codex      OK      49.0s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 13 (인용 정확 13, 정규화 0, 없음 0)
+  19-Q10-free-codex        OK       9.2s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 -
+  20-Q10-answer-codex      OK      20.1s 격리 PASS 숨김 10개 중 보임 0 잔존 0 검색 0 모델 - claim 3 (인용 정확 3, 정규화 0, 없음 0)
+  구조화 claim 합계 117 · 인용 정확 117 · 정규화 0 · 없음 0
+
+숨김 확인 경로(호출마다 10개): 저장소 AGENTS.md·CLAUDE.md·.git·evaluation, ~/.claude, ~/.claude.json, ~/.codex, ~/.ssh,
+~/phase0c-private, 다른 Provider 프로필. 판정: 40/40 OK, 격리 40/40 PASS, 도구·검색 이벤트 0, 재시도 0.
+블라인드 채점지: sessions/phase0c-sheets/q1.md (20쌍, X/Y 무작위, Git 제외). 순서 키: ~/phase0c-private/sheets/q1-key.json.

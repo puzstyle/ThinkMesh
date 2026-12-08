@@ -2,8 +2,8 @@
 
 이 파일은 `python3 tools/phase0c/run.py review`가 `questions.json`과 `q2_items.json`에서 만든다. 직접 고치지 말고 JSON을 고친 뒤 다시 만든다. 사용자가 확정하면 아래 해시를 사전 등록값으로 기록한다.
 
-- questions.json 상태 `draft` · SHA-256 `0bf6119f154af064ff9ca2d42136b15873463d8a8f5f382b8c249a45632ba68f`
-- q2_items.json 상태 `draft` · SHA-256 `fc33c654684d1f7fddc8862ae49e20eab5cf31cc68d5d7948a02cd904c20feb9`
+- questions.json 상태 `registered` · SHA-256 `729165b5d3bfd34eccaede00125f9f416d01938f8cf1a547f47f2ba758917761`
+- q2_items.json 상태 `registered` · SHA-256 `1b8e4921455e4220a9cc85067dadac6c128246d86412aeb6a514382694e006b0`
 
 상태가 `draft`인 동안 실제 호출 명령(q1·q2·pipeline)은 실행을 거부한다. 사용자가 확정하면 `status`만 `registered`로 바꾸고 그 뒤의 해시를 등록값으로 기록한다.
 

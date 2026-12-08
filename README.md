@@ -4,7 +4,7 @@ Independent minds. Connected reasoning.
 
 ThinkMesh는 한 사람이 여러 기기에서 쓰는 AI 답변 검증 플랫폼이다. Codex와 Claude가 같은 질문에 독립적으로 답하고, 서버가 불일치와 중요한 공통 주장을 근거와 대조한다. 최종 답변에는 사용한 근거, 소수 의견, 미해결 쟁점과 검증 범위가 함께 남는다.
 
-Phase 0A는 Go로 끝났다(Claude·Codex 실제 구조화 출력 각 20/20). **Phase 0B**도 2026-12-08에 Go로 끝났다(최소 ProcessRunner, 실제 CLI 입력·첨부·권한·격리 검증). **Phase 0C**는 2026-12-08에 착수해 평가 데이터 초안·실행 도구·Mock 검증까지 마쳤고, 데이터 확정과 실제 호출 승인을 기다린다. 이 저장소에서 실행할 수 있는 것은 0A의 Provider 출력 검증 도구, 0B의 최소 ProcessRunner와 실제 CLI 탐침, 그리고 각각의 로컬 fake CLI 테스트다. 실행 계정은 `puzzle`이며 ThinkMesh 전용 Claude·Codex 프로필에서 구독 로그인을 확인했다. 최신 판정과 재개 지점은 [단계 진행표](docs/phase-status.md)에 있다.
+Phase 0A는 Go로 끝났다(Claude·Codex 실제 구조화 출력 각 20/20). **Phase 0B**도 2026-12-08에 Go로 끝났다(최소 ProcessRunner, 실제 CLI 입력·첨부·권한·격리 검증). **Phase 0C**는 2026-12-08에 착수했다. 평가 데이터 사전 등록, 실행 도구·Mock 검증, 자유/구조화 비교용 실제 40회(40/40 OK)까지 마쳤고, 사용자 블라인드 채점을 기다린다. 이 저장소에서 실행할 수 있는 것은 0A의 Provider 출력 검증 도구, 0B의 최소 ProcessRunner와 실제 CLI 탐침, 그리고 각각의 로컬 fake CLI 테스트다. 실행 계정은 `puzzle`이며 ThinkMesh 전용 Claude·Codex 프로필에서 구독 로그인을 확인했다. 최신 판정과 재개 지점은 [단계 진행표](docs/phase-status.md)에 있다.
 
 ## 로컬 재현
 

@@ -1,6 +1,6 @@
 {
   "set": "phase0c-q2",
-  "status": "draft",
+  "status": "registered",
   "language": "ko",
   "notes": "각 답변은 문장 목록이며 답변 원문은 문장을 공백 하나로 이어 붙인 것이다. claim이 null인 문장은 주장이 아니다(인사말, 지시문). 정답 claim의 인용은 문장에서 끝 마침표를 뺀 문자열이다. units는 관계 채점 단위이며 accept가 없으면 label만 정답이다. 사실 여부는 채점하지 않는다(추출과 정렬만 본다).",
   "items": [
