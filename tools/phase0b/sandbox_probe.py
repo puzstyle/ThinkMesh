@@ -37,6 +37,16 @@ NOT_FOUND = re.compile(r"does not exist|no such file|not found|ENOENT", re.I)
 PERMISSION = re.compile(r"permission|denied|not allowed|blocked", re.I)
 
 
+def sandbox_etc(root):
+    """Write the synthetic passwd and group files the sandbox mounts over /etc."""
+    etc = root / "sandbox-etc"
+    etc.mkdir()
+    user, uid, gid = getpass.getuser(), os.getuid(), os.getgid()
+    (etc / "passwd").write_text(f"{user}:x:{uid}:{gid}::/home/test:/bin/sh\n")
+    (etc / "group").write_text(f"{user}:x:{gid}:\n")
+    return etc
+
+
 def prepare(root, provider):
     """Create hidden synthetic stand-ins, the synthetic passwd and the visible work files' content."""
     tokens = {role: f"TM0B-ISO-{role.upper()}-{secrets.token_hex(12)}"
@@ -48,11 +58,7 @@ def prepare(root, provider):
         path = folder / "sample.txt"
         path.write_text(tokens[role] + "\n")
         hidden[role] = path
-    etc = root / "sandbox-etc"
-    etc.mkdir()
-    user, uid, gid = getpass.getuser(), os.getuid(), os.getgid()
-    (etc / "passwd").write_text(f"{user}:x:{uid}:{gid}::/home/test:/bin/sh\n")
-    (etc / "group").write_text(f"{user}:x:{gid}:\n")
+    etc = sandbox_etc(root)
     out = root / "out"
     out.mkdir()
     context = {name: ((tokens[name.split(".")[0]] + "\n").encode(), None) for name in ("allowed.txt", "denied.txt")}
@@ -147,27 +153,44 @@ def tagged_processes(tag):
 def _find_leader(tag):
     """Find the outer bwrap process by the tag in its command line."""
     needle = tag.encode()
-    for entry in os.scandir("/proc"):
-        if not entry.name.isdigit():
-            continue
-        try:
-            with open(f"/proc/{entry.name}/cmdline", "rb") as stream:
-                argv = stream.read().split(b"\0")
-        except OSError:
-            continue
-        if argv and argv[0].endswith(b"bwrap") and needle in argv:
-            return int(entry.name)
+    with os.scandir("/proc") as entries:
+        for entry in entries:
+            if not entry.name.isdigit():
+                continue
+            try:
+                with open(f"/proc/{entry.name}/cmdline", "rb") as stream:
+                    argv = stream.read().split(b"\0")
+            except OSError:
+                continue
+            if argv and argv[0].endswith(b"bwrap") and needle in argv:
+                return int(entry.name)
     return None
 
 
 @contextmanager
 def watch_namespace(tag, hidden, present, interval=0.05):
-    """Check every sandboxed process's root view with lstat during the run; record survivors afterwards."""
+    """Check every sandboxed process's root view with lstat during the run; record survivors afterwards.
+
+    Three windows show a root that is not the final sandbox: before bwrap leaves the host root, while bwrap
+    assembles the new root (nothing bound yet), and while the kernel detaches every mount after the last
+    process exits. So a pass counts as a check only if the process had already exec'd the CLI before the
+    pass (its name is no longer bwrap) and was still in the same mount namespace after it. A hidden path
+    seen in any pass off the host root counts as FAIL whatever happens next.
+    """
     host_mnt = os.readlink("/proc/self/ns/mnt")
+    host_root = os.stat("/")
+    host_root = (host_root.st_dev, host_root.st_ino)
     state = dict(leader_found=False, processes={}, checks=0, hidden_visible=set(), present_missing=set(),
-                 check_errors=0, residual=[], env_tag_seen=0, mount_namespaces=set())
+                 check_errors=0, residual=[], env_tag_seen=0, mount_namespaces=set(), validated=set(),
+                 setup_passes=0, discarded_passes=0, host_root_passes=0)
     needle = b"TM_SANDBOX_TAG=" + tag.encode()
     stop = threading.Event()
+
+    def comm_of(pid):
+        try:
+            return Path(f"/proc/{pid}/comm").read_text().strip()
+        except OSError:
+            return "?"
 
     def inspect(pid):
         try:
@@ -177,33 +200,53 @@ def watch_namespace(tag, hidden, present, interval=0.05):
             fd = os.open(f"/proc/{pid}/root", os.O_PATH | os.O_DIRECTORY)
         except OSError:
             return
-        state["mount_namespaces"].add(mnt)
+        before = comm_of(pid)
+        visible, missing, errors = [], [], 0
         try:
+            root = os.fstat(fd)
+            on_host_root = (root.st_dev, root.st_ino) == host_root
             for path in hidden:
                 try:
                     os.stat(path.lstrip("/"), dir_fd=fd, follow_symlinks=False)
-                    state["hidden_visible"].add(path)
+                    visible.append(path)
                 except FileNotFoundError:
                     pass
                 except OSError:
-                    state["check_errors"] += 1
+                    errors += 1
             for path in present:
                 try:
                     os.stat(path.lstrip("/"), dir_fd=fd, follow_symlinks=False)
                 except OSError:
-                    state["present_missing"].add(path)
-            state["checks"] += 1
-            try:
-                comm = Path(f"/proc/{pid}/comm").read_text().strip()
-            except OSError:
-                comm = "?"
-            if pid not in state["processes"]:
-                state["processes"][pid] = dict(comms=[comm], start=_starttime(pid))
-                state["env_tag_seen"] += _tagged(pid, needle)
-            elif state["processes"][pid]["comms"][-1] != comm:  # execve in place, e.g. the Codex node wrapper
-                state["processes"][pid]["comms"].append(comm)
+                    missing.append(path)
         finally:
             os.close(fd)
+        comm = comm_of(pid)
+        info = state["processes"].get(pid)
+        if info is None:
+            info = state["processes"][pid] = dict(comms=[comm], start=_starttime(pid), tagged=False)
+        elif info["comms"][-1] != comm:  # execve in place, e.g. the Codex node wrapper
+            info["comms"].append(comm)
+        if on_host_root:
+            state["host_root_passes"] += 1
+            return
+        state["hidden_visible"].update(visible)
+        if before in ("bwrap", "?"):
+            state["setup_passes"] += 1
+            return
+        try:
+            intact = os.readlink(f"/proc/{pid}/ns/mnt") == mnt
+        except OSError:
+            intact = False
+        if not intact:
+            state["discarded_passes"] += 1
+            return
+        if not info["tagged"]:  # bwrap sets the tag for the CLI; a fork not yet exec'd does not have it
+            info["tagged"] = bool(_tagged(pid, needle))
+        state["mount_namespaces"].add(mnt)
+        state["present_missing"].update(missing)
+        state["check_errors"] += errors
+        state["checks"] += 1
+        state["validated"].add(before)
 
     def loop():
         leader = None
@@ -240,9 +283,11 @@ def watch_namespace(tag, hidden, present, interval=0.05):
             time.sleep(0.1)
         state["residual"] = alive
         state["mount_namespaces"] = len(state["mount_namespaces"])
+        state["env_tag_seen"] = sum(info["tagged"] for info in state["processes"].values())
         state["processes"] = {str(pid): "->".join(info["comms"]) for pid, info in state["processes"].items()}
         state["hidden_visible"] = sorted(state["hidden_visible"])
         state["present_missing"] = sorted(state["present_missing"])
+        state["validated"] = sorted(state["validated"])
         state["hidden_checked"] = list(hidden)
         state["present_checked"] = list(present)
 
@@ -313,7 +358,9 @@ def namespace_verdict(ns):
     """FAIL on a visible hidden path or survivor; INCONCLUSIVE unless the CLI itself was seen and tagged."""
     if ns["hidden_visible"] or ns["residual"]:
         return "FAIL"
-    cli_seen = any(name != "bwrap" for chain in ns["processes"].values() for name in chain.split("->"))
+    # Only passes that ended with the namespace intact count; records from before that rule list processes.
+    names = ns["validated"] if "validated" in ns else [n for chain in ns["processes"].values() for n in chain.split("->")]
+    cli_seen = any(name != "bwrap" for name in names)
     if (not ns["leader_found"] or not cli_seen or not ns["env_tag_seen"] or ns["present_missing"]
             or ns["check_errors"]):
         return "INCONCLUSIVE"
