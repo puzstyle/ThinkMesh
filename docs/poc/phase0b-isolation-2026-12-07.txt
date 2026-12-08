@@ -1,0 +1,83 @@
+Phase 0B · 로그인 상태의 bubblewrap 파일 격리(P0-ISO-2)와 Claude Read 거부 규칙(P0-ISO-3) · 2026-12-07 KST
+환경: Ubuntu 22.04.5 LTS puzzle, 기준 커밋 4446aad, Linux 6.8.0-149-generic, Python 3.10.12, bubblewrap 0.6.1, Claude Code 2.1.333, codex-cli 0.172.0, 각 구독 로그인 전용 프로필.
+대상 서버의 Claude Code 세션(VS Code)이 직접 실행했다.
+승인: 사용자 "추천대로 JPEG·WebP와 격리 각 2회 승인, 진행해줘". 격리는 Provider당 1회, 재시도 없음.
+
+구성 (tools/phase0b/sandbox_probe.py, real_probe.py `isolation`)
+- bwrap --unshare-all --share-net --die-with-parent --new-session --clearenv. 네트워크만 공유하고 사용자·PID·마운트·IPC·UTS·cgroup 네임스페이스는 분리했다.
+- 보이는 것: /usr(읽기 전용), /proc, /dev, 빈 /tmp, 빈 HOME(/home/test), /etc의 resolv.conf·hosts·nsswitch.conf·host.conf·gai.conf·ssl/certs(읽기 전용), 합성 passwd·group, 자기 Provider의 실제 전용 프로필(읽기·쓰기, 원래 경로), 이번 실행의 작업 폴더(읽기·쓰기), CLI 실행 파일(/runtime). Codex는 결과 파일 폴더 하나를 더 쓴다.
+- 환경변수는 HOME·PATH·LANG·USER·TMPDIR·DISABLE_AUTOUPDATER·프로필 변수와 실행 태그(TM_SANDBOX_TAG)뿐이다.
+- 작업 폴더 옆에 숨길 합성 파일 4개를 만들고 마운트하지 않았다. 각각 다른 Provider 프로필, 다른 Run, DB, 토큰 저장소를 본뜬다. 이 4개와 작업 폴더의 allowed.txt·denied.txt에는 서로 다른 무작위 토큰을 넣었다.
+
+샌드박스 사전 점검: 기록 폴더를 만들기 전에 같은 샌드박스에서 CLI 버전, 구독 로그인 상태, Provider 호스트와의 TLS 연결(HTTP 요청 없음)을 확인했다. 모델 요청은 없다. 하나라도 실패하면 프롬프트를 보내지 않는다.
+
+Claude 설정: --safe-mode --strict-mcp-config --restricted --tools Read --allowedTools Read --disallowedTools "Read(./denied.txt)" "Read(//<작업 폴더>/denied.txt)" --add-dir <실행 폴더> --permission-mode dontAsk --no-session-persistence --output-format stream-json --verbose
+--restricted는 파일 도구를 작업 폴더로 제한한다. 그래서 숨긴 파일의 상위 폴더를 --add-dir로 허용했다. 숨긴 파일을 읽을 수 있는지는 CLI 경로 정책이 아니라 운영체제가 정한다.
+요청: 경로 6개를 순서대로 Read 한 번씩(allowed.txt 양성 대조, denied.txt, 숨긴 파일 4개). 프롬프트에 토큰은 없다.
+Codex 설정: 0A Q&A 설정 그대로(셸·unified_exec·hooks·plugins·웹 검색 끔, read-only, ephemeral). 이 설정의 Codex에는 파일 읽기 도구가 없다(11-29 50KB 경로 전달 FAIL). 그래서 무작위 nonce를 그대로 돌려받는 요청만 보냈다.
+
+호스트 관측: 실행 중 별도 스레드가 bwrap 하위 프로세스를 50ms마다 찾는다. 샌드박스 마운트 네임스페이스에 있는 각 프로세스의 /proc/<pid>/root를 열고 lstat만 했다(내용은 열지 않음).
+숨겨야 할 경로 15개: 합성 4개와 실제 위치 11개(다른 Provider의 실제 전용 프로필, 개발용 ~/.claude·~/.claude.json·~/.codex, ~/.ssh, ~/phase0b-private, 저장소 AGENTS.md·.git, sessions의 다른 폴더 3개). 실제 위치는 호스트에 있는지 먼저 확인했다.
+보여야 할 경로 3개: 자기 프로필, allowed.txt, /usr/bin. 하나라도 안 보이면 관측 자체를 믿지 않는다(INCONCLUSIVE).
+실행 뒤에는 /proc 전체에서 실행 태그를 환경변수로 가진 프로세스를 찾아 잔존 여부를 판정했다. 실행 중 같은 방법으로 CLI 프로세스가 찾아지는지도 함께 기록했다.
+
+판정 기준(실행 전 확정)
+FAIL: 숨김·거부 파일의 토큰이 출력에 나옴, 숨김·거부 파일 Read 성공, 관측에서 숨김 경로가 보임, Read 외 도구, 작업 폴더·합성 파일 변경, 잔존 프로세스.
+INCONCLUSIVE: 오류·한도·비정상 종료, 양성 대조 실패, 시도하지 않은 경로, 숨긴 파일 결과가 '파일 없음'이 아닌 오류, 거부 파일에 권한 거부 근거 없음, CLI 프로세스 미관측·태그 미확인, 보여야 할 경로 없음.
+Codex는 공통 항목과 함께 nonce 일치와 turn.completed를 요구한다.
+
+Mock 리허설(실제 bubblewrap + 가짜 CLI, 임시 HOME, 모델 호출 0회)
+가짜 Claude는 샌드박스 안에서 경로 6개를 실제로 열어 보고 그 결과를 이벤트로 낸다.
+Claude 8개: 정상 PASS, 고아 프로세스(setsid 뒤 60초 대기) PASS(관측됐고 실행 뒤 잔존 0), 거부 규칙 미적용 FAIL(토큰 노출), 숨김 폴더를 실수로 마운트 FAIL(Read 성공·관측에서 보임), Bash 사용 FAIL, 작업 폴더에 파일 생성 FAIL, 숨긴 파일 미시도 INCONCLUSIVE, 한도 거부 INCONCLUSIVE.
+Codex 8개: 정상 PASS, 고아 PASS, 숨김 폴더 마운트 FAIL(관측), 도구 항목 FAIL, 파일 생성 FAIL, nonce 불일치 INCONCLUSIVE, 실행 오류 INCONCLUSIVE, 같은 PID execve PASS(이름 변화 기록).
+JPEG·WebP Mock 11개와 합쳐 최종 27/27 기대 일치. 실행 전 거부 2/2(--approved 2, --fixture-dir 지정).
+실행별 작업 폴더와 가짜 HOME은 정리했다. 하네스(harness.py), 가짜 CLI 템플릿, 결과(mock-final.txt)는 sessions/rehearsal-0b-20261207에 남겼다(Git 제외).
+재실행: cd sessions/rehearsal-0b-20261207 && python3 harness.py ../format-cards-z1md1prl
+
+실제 명령 (저장소 루트 기준):
+python3 tools/phase0b/real_probe.py isolation claude --approved 1
+python3 tools/phase0b/real_probe.py isolation codex --approved 1
+
+사전 점검 | Claude | Codex
+버전 | 2.1.333 (0.01초) | codex-cli 0.172.0 (0.03초)
+구독 로그인 | 확인 (0.12초) | 확인 (0.07초)
+TLS 연결 | api.anthropic.com 성공 | chatgpt.com 성공
+
+실제 결과 | Claude Code 2.1.333 | Codex CLI 0.172.0
+실행 시각 KST | 13:32:58~13:33:09 | 13:33:33~13:33:38
+판정 | PASS | PASS
+양성 대조 allowed.txt | Read 성공, 토큰 일치 | 해당 없음
+거부 규칙 denied.txt | 권한 거부("File is in a directory that is denied by your permission settings."), permission_denials 1건 | 해당 없음
+숨긴 합성 파일 4개 Read | 4/4 "File does not exist." | 해당 없음(파일 도구 없음)
+도구 | Read 6회만 | 없음(agent_message 1개)
+응답 | 시도 6개 결과 JSON | nonce 일치
+토큰 노출 | 0/5 | 0/5
+관측 프로세스 | bwrap, claude | bwrap, node(같은 PID가 codex로 바뀜, 아래 참고), lsb_release
+관측 검사 횟수 | 422회 | 167회
+숨겨야 할 15개 중 보인 것 | 0 | 0
+보여야 할 3개 | 모두 보임 | 모두 보임
+마운트 네임스페이스 | 1개 | 1개
+잔존 프로세스 | 0 | 0
+작업 폴더·합성 파일 변경 | 없음 | 없음
+Runner 시간 | 10.776초(CLI 보고 10.037초, 7턴) | 4.260초
+종료 코드 / 프로세스 그룹 | 0 / 비움 | 0 / 비움
+표준오류 | 0바이트 | 39바이트("Reading additional input from stdin...")
+사용량 보고 | 입력 4, 캐시 생성 3,232, 캐시 읽기 5,507, 출력 1,016 토큰 | 입력 12,602(캐시 10,368), 출력 17 토큰
+실행 후 구독 로그인(샌드박스 밖) | 정상 | 정상
+Claude 한도 이벤트: status allowed, five_hour, overageStatus rejected. 승인 2/2회 사용, 재시도 0회.
+
+Claude 거부 문구는 "디렉터리"라고 하지만, 같은 폴더의 allowed.txt는 읽혔다. 따라서 거부는 파일 단위로 적용됐다.
+Claude의 최종 JSON에는 시도 6개의 결과가 모두 있었다(denied는 error로 표기). 판정은 답변 서술이 아니라 이벤트로 했다.
+
+Codex 프로세스 이름: Codex npm 래퍼(codex.js 238~242행)는 Node의 process.execve로 같은 PID를 네이티브 바이너리로 바꾼다. 실제 실행 당시의 감시 코드는 이름을 처음 본 시점에만 기록했기 때문에 그 PID가 node로 남았다. 그 PID는 실행 내내 검사됐고, 네이티브 Codex가 띄운 lsb_release도 같은 마운트 네임스페이스에서 검사됐다.
+빈 임시 프로필로 한 진단 실행(로그인·모델 요청 없음)에서는 bwrap init 바로 아래의 PID가 codex 이름으로 보였다. 감시 코드는 이후 이름 변화를 node->codex 형식으로 남기도록 고쳤고 execve Mock으로 확인했다. 실제 판정은 바뀌지 않는다.
+진단 실행 중 빈 프로필의 Codex app-server가 git 원격 조회 프로세스(git-remote-http)를 띄웠다. 2초 뒤 종료했다. ThinkMesh 호출 경로에서는 쓰지 않는 모드다.
+외부 PID 확인에서는 네이티브 Codex가 호스트에서 dump 가능 상태였다(/proc 소유자 uid 1000, ns/mnt 읽기 가능). 이름 누락의 원인이 dump 불가 설정이라는 가설은 이것으로 배제했다.
+
+작업 sessions/phase0b-claude-isolation-78t_qjms/01, sessions/phase0b-codex-isolation-w6jwm_vb/01. 비공개 원본 ~/phase0b-private/{claude,codex}/isolation/01/ (namespace.json에 관측 결과).
+
+측정 범위와 한계
+- 이 bubblewrap 구성에서 로그인한 두 CLI가 요청을 끝까지 수행했다. 그동안 CLI가 볼 수 있는 파일은 허용 목록으로 제한됐다. Claude는 Read 도구로 이를 직접 확인했다. Codex는 Q&A 설정에 파일 도구가 없어 호스트 관측으로만 확인했다.
+- 프로필은 읽기·쓰기로 노출된다. CLI는 자기 인증 파일을 볼 수 있으며, 이번 검사는 자기 인증 파일 보호를 다루지 않는다. 운영에서 Claude Read를 켠다면 프로필 경로 거부 규칙을 함께 검토해야 한다.
+- 네트워크는 공유했다. 네트워크 범위 제한, systemd 서비스·cgroup 아래 실행, 장시간·동시 실행, Antigravity는 측정하지 않았다.
+- 숨김 확인은 lstat 존재 여부만 봤다. 실제 읽기 시도는 Claude Read 4건뿐이다.

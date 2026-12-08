@@ -84,6 +84,54 @@ def images(root):
     return manifest
 
 
+def derive(img, edge, fmt, target):
+    """Server derivative path: apply EXIF orientation, drop metadata and bound the long edge."""
+    clean = ImageOps.exif_transpose(img).convert("RGB")
+    clean.thumbnail((edge, edge), Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS)
+    clean.info.clear()
+    clean.save(target, format=fmt)
+
+
+FORMAT_WORDS = ["호수", "LIME", "별빛", "DUNE", "새벽", "ROSE", "파도", "FERN", "언덕", "JADE"]
+FORMAT_EXT = {"JPEG": "jpg", "WEBP": "webp"}
+
+
+def format_cards(root):
+    """Draw ten new known-answer cards and save them as alternating JPEG/WebP server derivatives."""
+    cards = root / "cards"
+    cards.mkdir()
+    font_path = subprocess.check_output(["fc-match", "-f", "%{file}", "sans:lang=ko"], cwd=root, text=True)
+    font = ImageFont.truetype(font_path, 240)
+    manifest = []
+    for i, word in enumerate(FORMAT_WORDS):
+        fmt = ("JPEG", "WEBP")[i % 2]
+        edge = (1024, 2048)[(i // 2) % 2]
+        canvas = Image.new("RGB", (3040, 1600), "white")
+        draw = ImageDraw.Draw(canvas)
+        number = secrets.randbelow(9000) + 1000
+        shape = ("square", "circle", "triangle")[i % 3]
+        draw.text((180, 140), word, font=font, fill="black")
+        draw.text((180, 720), str(number), font=font, fill="black")
+        if shape == "circle":
+            draw.ellipse((1860, 440, 2460, 1040), fill="blue")
+        elif shape == "square":
+            draw.rectangle((1860, 440, 2460, 1040), fill="blue")
+        else:
+            draw.polygon([(2160, 440), (1860, 1040), (2460, 1040)], fill="blue")
+        file = cards / f"{i + 1:02d}.{FORMAT_EXT[fmt]}"
+        derive(canvas, edge, fmt, file)
+        with Image.open(file) as output:
+            output.load()
+            if (output.format != fmt or max(output.size) != edge or output.getexif()
+                    or "exif" in output.info):
+                raise ValueError("format card derivative mismatch")
+            size = output.size
+        manifest.append(dict(file=file.name, format=fmt, edge=edge, width=size[0], height=size[1],
+                             bytes=file.stat().st_size, sha256=digest(file.read_bytes()),
+                             word=word, number=number, shape=shape))
+    return manifest
+
+
 def derivatives(root):
     """Check actual EXIF removal, rotation, and output dimensions for two JPEG/PNG/WebP sizes."""
     original = Image.new("RGB", (3000, 1800), "white")
@@ -99,11 +147,8 @@ def derivatives(root):
             if img.getexif().get(274) != 6 or img.getexif().get(270) != "synthetic-metadata":
                 raise ValueError("source EXIF missing")
             for edge in (1024, 2048):
-                clean = ImageOps.exif_transpose(img).convert("RGB")
-                clean.thumbnail((edge, edge), Image.Resampling.LANCZOS if hasattr(Image, "Resampling") else Image.LANCZOS)
-                clean.info.clear()
                 target = root / f"derived-{edge}.{fmt.lower()}"
-                clean.save(target, format=fmt)
+                derive(img, edge, fmt, target)
                 with Image.open(target) as output:
                     output.load()
                     r, g, b = output.convert("RGB").getpixel((output.width - 20, 20))
@@ -143,6 +188,14 @@ def documents(root):
 def main():
     """Create a new private fixture set, keeping reference answers separate from provider inputs."""
     os.umask(0o077)
+    if sys.argv[1:] == ["--format-cards"]:
+        root = Path(tempfile.mkdtemp(prefix="format-cards-", dir=sessions_dir()))
+        cards = format_cards(root)
+        (root / "reference.json").write_text(json.dumps(dict(cards=cards), ensure_ascii=False, indent=2),
+                                             encoding="utf-8")
+        print(json.dumps(dict(directory=str(root), cards=[(c["file"], c["width"], c["height"], c["bytes"])
+                                                           for c in cards])))
+        return
     root = Path(tempfile.mkdtemp(prefix="local-inputs-", dir=sessions_dir()))
     data = dict(contexts=contexts(root), cards=images(root), derivatives=derivatives(root),
                 documents=documents(root))

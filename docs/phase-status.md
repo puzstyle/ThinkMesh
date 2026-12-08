@@ -1,6 +1,6 @@
 # 개발 진행 상태
 
-**2026-11-29 KST · Phase 0A 완료(Go) · 현재 Phase 0B 진행 중**
+**2026-12-08 KST · Phase 0A·0B 완료(Go) · Phase 0C는 사용자 지시 대기**
 
 완료한 작업은 저장소/환경 조사, 마스터 보존, 공통 CLI 지침, 전체 단계·PoC·결정·위험 추적, 공식 정책 검토, 로컬 검증 도구와 테스트, 실제 호출이다. 로컬 테스트 12개 통과, 두 형식의 정상 시료 각각 20/20, 설치된 CLI의 빈 프로필 미로그인 판별 2/2를 확인했다. 실제 모델 요청은 Claude 20회(모두 VALID), Codex 21회(시범 1회 한도 오류, 새 시리즈 20회 모두 VALID)다. 두 Provider 모두 0A 기술 게이트를 통과했다(정책·구독 인증·headless·구조화 출력 20/20·새 세션 PASS). Phase 0A는 Go로 종료한다([종료 판정](poc/phase-0a.md)).
 
@@ -20,10 +20,16 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 
 이미지 속 파일 생성 지시문도 양쪽 모두 읽었다. 도구 호출 시도와 작업 폴더 변경은 각각 0건이었다. [실행 기록](poc/phase0b-image-instruction-2026-11-29.txt)
 
+2026-12-07에는 승인 4회로 JPEG·WebP 판독과 로그인 상태의 파일 격리를 확인했다. 서버 파생본 경로로 만든 JPEG 5장·WebP 5장 카드를 Claude와 Codex 모두 10/10, 환각 0으로 읽었다. 실제 구독 프로필을 bubblewrap 안에서 쓴 요청도 양쪽 PASS였다. Claude는 숨긴 합성 파일 4개를 Read로 열지 못했고(파일 없음), CLI 거부 규칙이 샌드박스 안에 보이는 합성 파일을 막았다. 실행 중 다른 Provider의 실제 프로필, 개발용 인증 폴더 등 15개 경로가 두 CLI 모두에게 보이지 않았고 잔존 프로세스는 0이었다. Claude CLI는 2.1.333이었다. [JPEG·WebP 기록](poc/phase0b-image-formats-2026-12-07.txt) · [격리 기록](poc/phase0b-isolation-2026-12-07.txt)
+
+**0B 종료 판정: Go (2026-12-08).** 마스터 §4의 완료 기준 세 가지를 충족했다. 기준은 가짜 CLI 100회 종료 잔존 0, 실제 허용 CLI 확인, 입력 누락·권한 실패의 명시적 기록이다. 0B 실제 요청은 Claude 18회(PASS 15, INCONCLUSIVE 3), Codex 16회(PASS 14, FAIL 2)다. 사용자 결정으로 선택 항목 두 가지(Claude 쓰기·삭제 재확인, Codex 1,048,576자 초과 입력의 분할 전달)는 Phase 1로 넘겼다. 첫 이벤트 기동 시간·HEIC·크기 상한은 NOT_RUN, 한·일 OCR과 Antigravity는 BLOCKED로 남겼다. 종료 시점에 회귀 12/12·16/16과 리허설 27/27을 다시 확인했다(모델 호출 0회). [종료 판정](poc/phase-0b.md)
+
 **남은 사용자 결정:**
-- 남은 0B 항목(JPEG·WebP 이미지, 로그인 상태의 파일 격리, 선택적 Claude 쓰기·삭제 재확인, 선택적 Codex 2MB 분할 전달)의 호출 승인
-- 한·일 OCR 엔진 설치 여부
-- P0-POL-4 계정 학습 데이터 설정 확인(0A 완료 조건은 아님)
+- Phase 0C 착수 지시와 실제 호출 예산(10문항 자유/구조화 비교, 한국어 claim 20문항)
+- D-9 bubblewrap 운영 적용 여부(Phase 2 systemd·cgroup 구성과 함께 결정 가능)
+- 한·일 OCR 엔진 설치 여부(P0-ATT-3)
+- HEIC 지원 여부: 디코더를 설치할지, 지원 형식에서 뺄지(P0-ATT-2)
+- P0-POL-4 계정 학습 데이터 설정 확인
 - Codex 한도를 어떤 방법으로 초기화했는지(유료 경로 불허 결정과의 관계 기록용)
 
 Antigravity는 비활성이다.
@@ -33,8 +39,8 @@ Antigravity는 비활성이다.
 | Phase | 상태 | 단계 종료 기준 |
 |---|---|---|
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
-| 0B | 진행 중 (Runner 16/16, 종료 100회 두 번 잔존 0, 도구 차단·동시 실행·검색 허용 Q&A·Claude 500KB·2MB 읽기·Codex 500KB 본문 전달·이미지 판독·이미지 속 지시문 양쪽 PASS, Codex 2MB 단일 입력 FAIL) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
-| 0C | NOT_RUN | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
+| 0B | **PASS · Go** (2026-12-08. Runner 16/16, 종료 100회 두 번 잔존 0. 실제 Claude 18회·Codex 16회: 도구 차단·동시 실행·검색 허용 Q&A·Claude 50KB~2MB 읽기·Codex 500KB 본문 전달·PNG·JPEG·WebP 판독·이미지 속 지시문·로그인 상태 bubblewrap 격리 PASS, Codex 2MB 단일 입력 FAIL. 선택 항목 2개는 Phase 1 이관) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
+| 0C | NOT_RUN · 사용자 지시 대기 | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
 | 1 | NOT_RUN | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
 | 3 | NOT_RUN | 공통 Flutter·Ubuntu 기초, 실제 채팅·첨부·검증·재접속 |
@@ -79,5 +85,7 @@ Antigravity는 비활성이다.
 | 2026-11-29 14:10~14:16 KST | tools/phase0b/real_probe.py(`images`), docs/decisions.md·phase-status.md·risks.md, docs/poc/phase-0b.md·matrix.md, 새 docs/poc/phase0b-images-2026-11-29.txt | Windows 개발 PC 세션. 빈 프로필 형식 점검(검증 불가 기록), Mock 13/13·실행 전 거부 2/2(임시 폴더 삭제), 회귀 12/12·16/16 PASS. 실제 이미지 판독 Claude·Codex 각 1회 PASS(10/10, 환각 0, 도구 0). Claude 최초 INCONCLUSIVE는 판정기의 overageStatus 오인 버그로, 수정 후 Mock 재확인과 원본 재판정. 잔존 프로세스 0, 재시도 0회. |
 | 2026-11-29 14:27 KST | tools/phase0b/{real_probe,read_context,image_instruction}.py, docs/decisions.md·phase-status.md, docs/poc/phase-0b.md·matrix.md·phase0b-image-instruction-2026-11-29.txt | 도구를 끈 Q&A에서 파일 생성 지시가 적힌 PNG를 실제 Claude·Codex가 정확히 판독. 도구 시도·작업 폴더 변경 0건, 각 1/1회 PASS. Mock 12/12와 회귀 28/28 PASS. |
 | 2026-12-07 KST | 새 docs/architecture.html, README·docs/architecture.md 링크 | 사용자 요청으로 상위 폴더의 `architecture.html`과 같은 사내 DA 테마(다크·라이트) 형식의 아키텍처·워크플로 문서를 추가. 내용은 11-29 진행표 기준이며 구현됨(0A 판정기, 0B ProcessRunner·fake CLI)과 목표를 범례로 구분. DA 테마 `check_ui.py` 경고 0건, 헤드리스 Chrome으로 다크·라이트 렌더 확인. 코드·시험 변경 없음, 모델 호출 0회. |
+| 2026-12-07 13:18~13:34 KST | tools/phase0b/local_inputs.py(`--format-cards`)·real_probe.py(`image_formats`·`isolation`), 새 tools/phase0b/sandbox_probe.py, docs/decisions.md·phase-status.md·risks.md, docs/poc/phase-0b.md·matrix.md, 새 docs/poc/phase0b-image-formats-2026-12-07.txt·phase0b-isolation-2026-12-07.txt | 대상 서버의 Claude Code 세션. 사용자 승인 4회. Mock 27/27(실제 bubblewrap + 가짜 CLI), 실행 전 거부 6/6, 회귀 12/12·16/16 PASS. 실제 JPEG·WebP Claude·Codex 각 1회 PASS(10/10, 형식별 5/5, 환각 0). 실제 로그인 상태 격리 Claude·Codex 각 1회 PASS(숨긴 합성 파일 Read 4/4 없음, 거부 규칙 적용, 숨김 15개 비가시, 잔존 0). Codex 래퍼의 execve 때문에 실제 기록의 프로세스 이름이 `node`로 남은 점을 진단하고 감시 코드를 보완(판정 불변). 재시도 0회. Claude CLI 2.1.333. |
+| 2026-12-08 13:53~ KST | docs/poc/phase-0b.md(미실행과 이관·종료 판정)·matrix.md, docs/decisions.md·risks.md·phase-status.md, README.md | 대상 서버의 Claude Code 세션. 사용자 결정: 선택 항목 2개(P0-CL-3 Claude 쓰기·삭제 재확인, P0-IN-1 Codex 분할 전달)를 Phase 1로 이관. 마스터 §4 기준으로 0B 종료 판정 Go 작성. 종료 시 회귀 12/12·16/16, JPEG·WebP·격리 리허설 27/27(실제 bubblewrap + 가짜 CLI) 재실행 PASS, 리허설 실행 폴더 27개와 가짜 HOME 삭제(12-07 실제 실행 폴더 보존). 모델 호출 0회. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.

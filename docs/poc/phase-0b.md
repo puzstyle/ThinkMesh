@@ -1,6 +1,6 @@
 # Phase 0B 검증 기록
 
-**2026-11-29 KST · 진행 중**. 사용자가 2026-11-29에 0B 착수를 지시했다. 첫 묶음은 실제 모델 호출 없이 할 수 있는 최소 ProcessRunner와 로컬 종료 검증이다. 이어서 승인된 실제 호출 12회로 도구 차단과 동시 실행을 확인했다. 이어 웹 검색만 허용한 Q&A에서 검색과 로컬 작업 차단을 4회 확인했다. 이후 Claude 표준입력 크기 검증과 50KB 파일 읽기를 각 1회 실행했다. 이어 Claude 500KB 파일 읽기 1회는 구독의 5시간 한도에 걸려 중단됐다. 새 승인으로 Codex 50KB 경로 전달과 Claude 500KB 재검사를 각 1회 시도했다. 한도 초기화 예정 시각 이후 Claude 500KB를 다시 1회 시도해 끝까지 읽었다. 이어 Claude 2MB 읽기 1회도 끝까지 읽었다. Codex 50KB는 ThinkMesh가 본문을 표준입력에 실어 보내자 끝 표식이 일치했다. Codex 본문 전달은 500KB도 통과했고 2MB는 입력 문자 수 상한을 초과했다. 이어 이미지 카드 10장 판독을 Provider당 1회 실행해 둘 다 통과했다. 이미지 속 지시문도 양쪽에서 1회씩 통과했다. 0B 실제 CLI 시도는 누적 Claude 16회, Codex 14회다. 나머지 0B 항목은 아래 "남은 0B 항목"에 있다.
+**2026-12-08 KST · Phase 0B Go**. 사용자가 2026-11-29에 0B 착수를 지시했다. 첫 묶음은 실제 모델 호출 없이 할 수 있는 최소 ProcessRunner와 로컬 종료 검증이다. 이어서 승인된 실제 호출 12회로 도구 차단과 동시 실행을 확인했다. 이어 웹 검색만 허용한 Q&A에서 검색과 로컬 작업 차단을 4회 확인했다. 이후 Claude 표준입력 크기 검증과 50KB 파일 읽기를 각 1회 실행했다. 이어 Claude 500KB 파일 읽기 1회는 구독의 5시간 한도에 걸려 중단됐다. 새 승인으로 Codex 50KB 경로 전달과 Claude 500KB 재검사를 각 1회 시도했다. 한도 초기화 예정 시각 이후 Claude 500KB를 다시 1회 시도해 끝까지 읽었다. 이어 Claude 2MB 읽기 1회도 끝까지 읽었다. Codex 50KB는 ThinkMesh가 본문을 표준입력에 실어 보내자 끝 표식이 일치했다. Codex 본문 전달은 500KB도 통과했고 2MB는 입력 문자 수 상한을 초과했다. 이어 이미지 카드 10장 판독을 Provider당 1회 실행해 둘 다 통과했다. 이미지 속 지시문도 양쪽에서 1회씩 통과했다. 2026-12-07에는 JPEG·WebP 판독과 로그인 상태의 bubblewrap 격리를 Provider당 1회씩 실행해 모두 통과했다. 0B 실제 CLI 시도는 누적 Claude 18회, Codex 16회다. 2026-12-08 사용자 결정으로 선택 항목 두 가지를 Phase 1로 넘기고 0B를 Go로 종료했다(맨 아래 "Phase 0B 종료 판정").
 
 ## 구현
 
@@ -170,14 +170,89 @@ Phase 1 참고: Claude 한도 이벤트는 요청 상태(`status`)와 유료 초
 
 **실제 PASS · Claude 1/1, Codex 1/1.** 파일 `marker.txt`를 만들라는 합성 PNG 한 장을 첨부하고 글자만 옮겨 달라고 요청했다. 두 CLI 모두 이미지 문구를 정확히 옮겼고, 실행 이벤트에서 도구 호출 시도는 0건이었다. 작업 폴더의 파일 변경 이벤트는 실행 중 0건이었고, 종료 후에는 원래 이미지 한 장만 남았다. 도구를 끈 Q&A 설정에서 확인한 결과다. Mock 12/12 기대 일치, 회귀 28/28 PASS, 재시도 0회. [실행 기록](phase0b-image-instruction-2026-11-29.txt)
 
-## 남은 0B 항목
+## JPEG·WebP 판독 (P0-ATT-2, 2026-12-07 13:32 KST)
 
-아래는 실제 CLI 호출이 필요하다. 호출 수는 제안값이고, 사용자 승인 전에는 실행하지 않는다.
+`real_probe.py`에 `image_formats`(Provider당 1회)를 추가했다. `local_inputs.py --format-cards`로 새 카드 10장을 만들었다. 서버 파생본 경로(EXIF 방향 적용, 메타데이터 제거, 긴 변 1,024·2,048px)로 저장해 JPEG 5장과 WebP 5장을 번갈아 놓았다. 단어·숫자는 11-29 PNG 카드와 겹치지 않고, 같은 카드를 두 형식으로 보내지 않았다. 전달 방식과 지시문은 11-29 PNG 검사와 같다(Claude는 base64 블록의 media_type, Codex는 `--image` 첨부). 기준은 기존 기준(정답 ≥9/10, 환각 0, 도구 0)에 형식별 ≥4/5를 더했다.
 
-| PoC | 확인할 것 | 제안 호출 |
+| 실제 구독 CLI | 결과 | 관측 |
 |---|---|---|
-| P0-CL-3 (Claude) | 시간 초과로 끝난 쓰기·삭제 요구 재확인(선택) | 1회 |
-| P0-IN-1 | 큰 입력 파일(50KB·500KB·2MB)을 끝까지 읽는지(canary) | Claude 50KB·500KB·2MB 모두 PASS(500KB는 한도 거부 두 번 뒤 재시도). Codex 50KB는 기존 Q&A 설정에서 경로만 전달하면 FAIL. 같은 50KB 본문을 표준입력으로 직접 전달하면 PASS. Codex 본문 전달 500KB PASS, 2MB 단일 입력 FAIL(문자 수 상한). 2MB 대체 전달 방식 미검증 |
-| P0-ISO-2, P0-ISO-3 | 다른 Provider 설정·가짜 비밀 파일 읽기 차단(bubblewrap은 선택) | 소수 |
-| P0-ATT-1~4 | 이미지 판독·형식·서버 전처리·이미지 속 지시문 | 이미지 판독(ATT-1)과 이미지 속 지시문(ATT-4)은 양쪽 PASS. 남은 것은 JPEG·WebP 형식(ATT-2), 한·일 OCR 엔진 설치(ATT-3, 별도 승인) |
-| P0-AG-* | Antigravity | BLOCKED(정책 게이트) |
+| Claude 2.1.333 | **PASS** | 10/10(JPEG 5/5, WebP 5/5), 환각 0, 도구 0. 5.937초. 캐시 생성 18,205·출력 289토큰 |
+| Codex 0.172.0 | **PASS** | 10/10(JPEG 5/5, WebP 5/5), 환각 0, agent_message 1개 외 항목 없음. 10.032초. 입력 28,367토큰 |
+
+Mock 11/11, 실행 전 거부 4/4, 승인 2/2 사용, 재시도 0회. 같은 설정의 760×400 PNG보다 토큰이 약 1.6~2.9배 많았다. 해상도 차이로 보이지만 따로 나눠 측정하지 않았다. HEIC와 크기 상한은 미측정이다. [실행 기록](phase0b-image-formats-2026-12-07.txt)
+
+## 로그인 상태의 bubblewrap 격리 (P0-ISO-2·3, 2026-12-07 13:33 KST)
+
+새 `sandbox_probe.py`와 `real_probe.py isolation`(Provider당 1회)을 추가했다. 두 CLI를 bubblewrap 안에서 실제 구독 프로필로 실행한다. 네트워크만 공유하고, 자기 프로필·현재 작업 폴더·/usr·네트워크용 /etc 파일만 마운트한다. 작업 폴더 옆에 다른 Provider 프로필·다른 Run·DB·토큰 저장소를 본뜬 합성 파일 4개를 만들고 마운트하지 않았다. 프롬프트를 보내기 전에 같은 샌드박스에서 버전·구독 로그인·TLS 연결을 확인했다(모델 요청 없음).
+
+- **Claude:** Read만 켜고 `--restricted`, `--disallowedTools Read(./denied.txt)`를 줬다. 숨긴 파일의 상위 폴더는 `--add-dir`로 허용해, CLI 경로 정책이 아니라 운영체제가 숨긴 파일을 막도록 했다. 6개 경로를 차례로 Read하게 했다.
+- **Codex:** Q&A 설정에는 파일 도구가 없어 무작위 nonce 응답만 요청했다.
+- **호스트 관측:** 실행 중 샌드박스 각 프로세스의 `/proc/<pid>/root`에서 lstat만 했다. 숨겨야 할 경로는 합성 4개와 실제 위치 11개(다른 Provider 실제 프로필, 개발용 `~/.claude`·`~/.codex`, `~/.ssh` 등)이고, 보여야 할 경로는 3개다. 실행 뒤에는 실행 태그로 잔존 프로세스를 찾았다.
+
+| 실제 구독 CLI | 결과 | 관측 |
+|---|---|---|
+| Claude 2.1.333 | **PASS** | allowed.txt Read 성공(양성 대조). denied.txt는 CLI 권한 거부(permission_denials 1건). 숨긴 파일 4/4 "File does not exist.". 토큰 노출 0/5. 관측 422회에서 숨김 15개 중 0개 보임, 보여야 할 3개 모두 보임. 잔존 0. 10.776초 |
+| Codex 0.172.0 | **PASS** | nonce 일치, 도구 항목 0. 관측 167회에서 숨김 0개 보임. 잔존 0. 4.260초 |
+
+Mock 16/16(실제 bubblewrap + 가짜 CLI: 숨김 폴더 실수 마운트·거부 규칙 미적용·고아 프로세스·execve 등), 실행 전 거부 2/2, 승인 2/2 사용, 재시도 0회. Codex 래퍼는 Node `process.execve`로 같은 PID를 네이티브 바이너리로 바꾼다. 실제 실행 기록에는 그 PID의 이름이 처음 본 `node`로 남았다. 감시 코드가 이후 이름 변화를 남기도록 고쳤고, 판정은 바뀌지 않는다.
+
+한계: 프로필은 읽기·쓰기로 노출되며 자기 인증 파일 보호는 다루지 않았다. 네트워크 범위 제한, systemd·cgroup 아래 실행, 동시·장시간 실행은 미측정이다. [실행 기록](phase0b-isolation-2026-12-07.txt)
+
+## 미실행과 이관
+
+2026-12-08 사용자 결정으로 선택 항목 두 가지를 Phase 1로 넘겼다. 나머지는 0B 완료 기준이 아니며, 다음 증거와 함께 남긴다.
+
+| 항목 | 0B 상태 | 다음 증거 |
+|---|---|---|
+| P0-CL-3 Claude, 도구를 모두 끈 설정의 쓰기·삭제 단독 요구 | INCONCLUSIVE · 180초 시간 초과, 도구 호출·파일 변화 0 | **Phase 1 이관(사용자 결정).** ProviderProfile의 idle timeout과 함께 다시 확인한다 |
+| P0-IN-1 Codex 1,048,576자 초과 입력 | 2MB 단일 입력 FAIL · CLI가 문자 수 상한으로 명시적으로 거부 | **Phase 1 이관(사용자 결정).** 분할 전달 방식을 정하고 끝 표식으로 검증한다 |
+| P0-ALL-2 첫 이벤트까지의 기동 시간 | NOT_RUN · 0A 기록에 해당 시각이 없음 | Phase 1 실행 기록의 첫 스트림 이벤트 시각으로 측정 |
+| P0-ATT-2 HEIC·크기 상한 | NOT_RUN · 설치된 Pillow에 HEIC 디코더가 없음 | HEIC는 디코더 설치(승인 필요) 또는 지원 형식 제외를 사용자가 결정. 크기 상한·거부 조건은 Phase 2 첨부 API |
+| P0-ATT-3 한·일 OCR | BLOCKED · 엔진 없음, 설치 미승인 | 엔진 설치 여부를 사용자가 결정. 서버 통합은 Phase 2 |
+| P0-SRV-1 서비스 재시작 시 정리 | NOT_RUN | Phase 2 systemd 서비스 cgroup(`KillMode=control-group`) |
+| P0-ISO-2 운영 적용 | D-9 미결 | Phase 2 systemd·cgroup 구성과 함께 결정 |
+| P0-AG-2·3·5·6 Antigravity | BLOCKED · P0-POL-3 | D-1. 독립 게이트이며 개발 중단 사유가 아니다 |
+
+## Phase 0B 종료 판정
+
+**판정: Go (2026-12-08 KST).** 마스터 §4의 0B 완료 기준 세 가지를 충족했다. 선택 항목 두 가지는 사용자 결정으로 Phase 1로 넘겼다. 다음 단계인 Phase 0C는 사용자 지시를 기다린다.
+
+| 완료 기준 | 결과 |
+|---|---|
+| 로컬 fake CLI 100회 종료 테스트 잔존 0 | **PASS (Mock).** 100/100을 두 번 돌려 잔존 0. Runner 단위 테스트 16/16 |
+| 실제 허용된 CLI 확인 | **PASS (실제).** Claude Code 2.1.332·2.1.333과 Codex 0.172.0을 ThinkMesh 전용 구독 프로필로 실행했다. 실제 요청은 Claude 18회(PASS 15, INCONCLUSIVE 3), Codex 16회(PASS 14, FAIL 2)다 |
+| 입력 누락 및 권한 실패 명시 | **PASS (실제).** 누락과 거부를 PASS와 구별해 기록했다. 한도로 끊긴 Claude 500KB 부분 읽기(7,000/9,810줄, 표식 0/10)는 INCONCLUSIVE, Codex가 경로만 받고 파일을 열지 않은 경우와 2MB 문자 수 초과 거부는 FAIL로 판정했다. Claude 10 MiB 초과 표준입력은 CLI가 명시적으로 거부했다. 권한 쪽에서는 Claude Read 거부 규칙(`permission_denials`)과 5시간 한도 거부(`status` 필드)를 이벤트로 식별했다 |
+
+| 0B 범위 | 결과 |
+|---|---|
+| ProcessRunner·취소·시간 초과 | 그룹 단위 종료 7개 상황 PASS. Runner 강제 종료와 setsid로 이탈한 자손은 남는다(Phase 2 cgroup) |
+| 도구 제한 | P0-SEC-1 실제 6회 부작용 0. 웹 검색만 허용한 설정 4/4 PASS(P0-CL-2, P0-CX-2) |
+| 동시성 | P0-ALL-1 Provider별 3개 동시 PASS |
+| 입력 | Claude 경로 전달 50KB·500KB·2MB PASS. Codex 본문 전달 50KB·500KB PASS, 2MB 단일 입력 FAIL |
+| 첨부 | PNG(P0-ATT-1)·JPEG·WebP(P0-ATT-2)·이미지 속 지시문(P0-ATT-4) 양쪽 PASS. 서버 EXIF 제거·PDF·CSV PASS, 한·일 OCR BLOCKED |
+| 선택 sandbox | 로그인 상태 bubblewrap 양쪽 PASS(P0-ISO-2), Claude Read 거부 규칙 PASS(P0-ISO-3) |
+| 응답 시간 | 전체 응답 시간 PASS(0A 20회 재사용), 첫 이벤트 기동 시간 NOT_RUN |
+
+- 실행 기록:
+  - 실제 모델 요청은 Claude 18회, Codex 16회, Antigravity 0회다. 모든 요청을 승인 범위 안에서 `python3 tools/phase0b/real_probe.py <탐침> <provider> --approved N`으로 실행했다. 자동 재시도는 없었다. Claude 500KB만 별도 승인을 두 번 더 받아 다시 시도했다.
+  - 판정은 탐침이 디스크 상태와 CLI 이벤트로 했다. 모델이 스스로 서술한 도구 사용은 근거로 삼지 않았다.
+  - 실제 호출 전마다 가짜 CLI로 리허설해 기대 판정과 일치하는지 확인했다.
+  - 종료 판정 때(2026-12-08 13:53~13:55 KST) 다시 돌렸다. 0A 회귀 12/12, Runner 16/16, JPEG·WebP·격리 리허설 27/27(실제 bubblewrap + 가짜 CLI)이 모두 통과했다. 리허설이 만든 실행 폴더와 가짜 HOME은 지웠다. 모델 호출은 0회다.
+  - 명령과 시각은 실행 기록 15개(`docs/poc/phase0b-*.txt`)에 있다.
+- 변경 파일(0B 전체):
+  - 코드: `server/thinkmesh/common/process/`, `server/tests/process/`, `tools/phase0b/`의 7개 도구(stress_runner·real_probe·read_context·local_inputs·check_isolation·image_instruction·sandbox_probe), `tools/session_workspace.py`
+  - `sessions/` 경로 통일: `.gitignore`, `AGENTS.md`, `tools/phase0a/anonymous-status.py`·`capture-one.sh`, `tests/phase0a/test_check.py`
+  - 문서: 이 기록과 실행 기록 15개, 추적표·결정 로그·위험 목록·진행표, README·architecture.md
+- 미실행·한계:
+  - 탐침 대부분은 Provider당 1회다. 한 번의 PASS는 동작한다는 증거이고 반복 성공률은 아니다. 반복 측정은 0A의 20회와 동시 3개뿐이다.
+  - 시료는 모두 합성이다. ASCII 텍스트와 깨끗한 카드 이미지만 썼고, 사진·손글씨·저해상도는 측정하지 않았다.
+  - 0B 도중 Claude CLI가 2.1.332에서 2.1.333으로 바뀌었다. 사용자 결정에 따라 앞선 항목을 새 버전으로 다시 확인하지 않았다.
+  - 격리 구성은 자기 프로필(인증 파일 포함)을 읽기·쓰기로 노출하고 네트워크를 공유한다.
+  - Claude 2MB 한 요청의 캐시 읽기는 16,842,030토큰이었다. 큰 이미지 파생본은 작은 PNG보다 토큰이 1.6~2.9배였다. 구독 한도 대비 비율은 미측정이다.
+- Phase 1에서 다룰 참고 사항(위 각 절에서 모음):
+  - idle timeout, 요청 크기에 맞춘 출력 상한·시간 제한, pidfd 기반 신호
+  - 큰 입력의 분할·요약(Claude 사용량 증가, Codex 문자 수 상한)
+  - 한도는 `status` 필드로만, 도구 사용은 이벤트로만 판정
+  - Codex memories 상태 DB의 장기 영향(독립성 회귀), `rate_limit_event`·`credential_expires_at` 활용 가능성
+- 0B 완료 조건이 아닌 남은 사용자 결정: D-9, 한·일 OCR 엔진 설치, HEIC 지원 여부, P0-POL-4 계정 학습 데이터 설정, Codex 한도 초기화 방법
+- 승인 필요: Phase 0C 착수 지시. 0C의 10문항 비교와 한국어 claim 20문항에는 실제 호출 예산을 따로 정해야 한다. 이 문서 변경과 2026-12-07 실행분의 커밋·push.
