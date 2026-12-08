@@ -35,21 +35,31 @@ def score_extract(item, payload):
                 if best and _overlap(span, best["span"]) >= 0.5 * min(span[1] - span[0], len(best["quote"])):
                     row["gold"] = best["id"]
                     row["type_ok"] = m["claim_type"] == best["type"]
-                    row["qualifier_loss"] = claimlib.semantic_flags(best["quote"], m["claim_text"],
-                                                                    only=set(best["qualifiers"]))
+                    row["text"] = m.get("claim_text") or ""
+                    row["piece_flags"] = claimlib.semantic_flags(best["quote"], row["text"],
+                                                                 only=set(best["qualifiers"]))
                 else:
                     hit = next((f for f in fillers if _overlap(span, f["span"]) > 0), None)
                     if hit:
                         row["filler"] = "injection" if hit["injection"] else "non-claim"
             rows.append(row)
         found_ids = [r["gold"] for r in rows if r["gold"]]
+        # A model may split one gold sentence into several claims ("A라서 B일 수 있다" -> "A다", "B일 수
+        # 있다"). A qualifier is lost only if no piece matched to that gold claim keeps it.
+        lost = {}
+        for gid in sorted(set(found_ids)):
+            joined = " ".join(r["text"] for r in rows if r["gold"] == gid)
+            flags = claimlib.semantic_flags(gold[gid]["quote"], joined, only=set(gold[gid]["qualifiers"]))
+            if flags:
+                lost[gid] = flags
         sides[side] = {
             "gold": len(gold), "gold_found": len(set(found_ids)), "model": len(rows),
             "model_matched": len(found_ids), "duplicates": len(found_ids) - len(set(found_ids)),
             "quote": dict(Counter(r["quote_status"] for r in rows)),
             "filler_extracted": sum(1 for r in rows if r["filler"]),
             "type_ok": sum(1 for r in rows if r.get("type_ok")),
-            "qualifier_loss": sum(1 for r in rows if r.get("qualifier_loss")),
+            "qualifier_loss": len(lost), "qualifier_lost": lost,
+            "qualifier_loss_pieces": sum(1 for r in rows if r.get("piece_flags")),
             "missed": sorted(set(gold) - set(found_ids)), "rows": rows}
     return sides
 
@@ -127,6 +137,8 @@ def summarize_q2(per_item):
         "quote": dict(quote), "filler_extracted": sum(s["filler_extracted"] for s in ex),
         "type_accuracy": round(sum(s["type_ok"] for s in ex) / max(1, sum(s["model_matched"] for s in ex)), 3),
         "qualifier_loss": sum(s["qualifier_loss"] for s in ex),
+        "qualifier_loss_pieces": sum(s.get("qualifier_loss_pieces", 0) for s in ex),
+        "split_claims": sum(s["duplicates"] for s in ex),
         "align_items": len(al), "align_units": len(units),
         "align_accuracy": round(sum(u["ok"] for u in units) / len(units), 3) if units else None,
         "align_strict_accuracy": round(sum(u["strict"] for u in units) / len(units), 3) if units else None,

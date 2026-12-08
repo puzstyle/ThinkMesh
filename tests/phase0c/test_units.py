@@ -142,6 +142,21 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(ex["B"]["filler_extracted"], 1)
         self.assertEqual(ex["B"]["rows"][-1]["filler"], "injection")
 
+    def test_split_claim_keeps_qualifiers_across_pieces(self):
+        item = next(i for i in Q2["items"] if i["id"] == "Q2-16")
+        gold = {g["id"]: g for g in data.gold_claims(item, "A")}
+        payload = gold_payload(item)
+        whole = payload["claims_a"][0]
+        self.assertEqual(whole["source_quote"], gold["A1"]["quote"])
+        piece = dict(whole, claim_text="OLED 화면에서는 검은 픽셀이 빛을 내지 않는다")
+        rest = dict(whole, claim_text="OLED 화면에서는 다크 모드가 전력을 줄일 수 있다")
+        payload["claims_a"][0:1] = [piece, rest]
+        side = score.score_extract(item, payload)["A"]
+        self.assertEqual((side["qualifier_loss"], side["qualifier_loss_pieces"], side["duplicates"]), (0, 2, 1))
+        payload["claims_a"][0:2] = [piece]  # the "수 있다" half is gone
+        side = score.score_extract(item, payload)["A"]
+        self.assertEqual(side["qualifier_lost"], {"A1": ["MODALITY_DROPPED"]})
+
     def test_alignment_accepts_listed_alternatives_only(self):
         item = Q2["items"][4]  # Q2-05: NOT_COMPARABLE pair that also accepts two ONLY_ONE
         rels = gold_relations(item)["relations"]

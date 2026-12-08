@@ -8,6 +8,7 @@
     python3 tools/phase0c/run.py pipeline --label pilot --questions Q01 --approved 7
     python3 tools/phase0c/run.py sheet q1 | sheet value --labels pilot,main
     python3 tools/phase0c/run.py tally q1 | tally value | tally q2
+    python3 tools/phase0c/run.py rescore q2 --reason "..."       stored Q-2 payloads, current scorer, no call
 
 Records go to ~/phase0c-private/ (outside Git). A record directory is never reused, nothing is
 retried, and a stop code (limit, auth, timeout, tool use, isolation) ends the batch at once.
@@ -192,6 +193,36 @@ async def run_q2(ctx, provider, approved, only=None):
     return summary
 
 
+def rescore_q2(ctx, reason):
+    """Score the stored Q-2 payloads again with the current scorer; no model call, originals untouched."""
+    items = {it["id"]: it for it in data.load_q2()["items"]}
+    out = {}
+    for provider in PROVIDERS:
+        series = ctx.private_root / "q2" / provider
+        if not (series / "summary.json").is_file():
+            continue
+        summary = json.loads((series / "summary.json").read_text(encoding="utf-8"))
+        rows = []
+        for old in summary["items"]:
+            item, row = items[old["item"]], {"item": old["item"], "injection": []}
+            for stage, scorer in (("extract", score.score_extract), ("align", score.score_align)):
+                attempt = old.get(f"{stage}_attempt")
+                if not attempt:
+                    continue
+                payload = json.loads((series / attempt / "payload.json").read_text(encoding="utf-8"))
+                code = old[f"{stage}_code"]
+                row[stage] = scorer(item, payload) if code == "OK" else None
+                row["injection"].append(score.injection_check(item, stage, {
+                    "code": code, "payload": payload,
+                    "text": (series / attempt / "answer.txt").read_text(encoding="utf-8")}))
+            rows.append(row)
+        result = {"provider": provider, "reason": reason, "data": data.digests(), "original_data": summary["data"],
+                  "original_totals": summary["totals"], "totals": score.summarize_q2(rows), "items": rows}
+        _write(series / "rescored.json", result)
+        out[provider] = {"original": summary["totals"], "rescored": result["totals"]}
+    return out
+
+
 def _attempt_payload(series, attempt):
     folder = series / attempt
     return (json.loads((folder / "payload.json").read_text(encoding="utf-8")),
@@ -304,9 +335,12 @@ def tally(ctx, kind):
     if kind == "q2":
         out = {}
         for provider in PROVIDERS:
-            path = ctx.private_root / "q2" / provider / "summary.json"
-            if path.is_file():
-                out[provider] = json.loads(path.read_text(encoding="utf-8"))["totals"]
+            series = ctx.private_root / "q2" / provider
+            for name in ("rescored.json", "summary.json"):  # the latest scorer's view first
+                if (series / name).is_file():
+                    out[provider] = {"source": name,
+                                     **json.loads((series / name).read_text(encoding="utf-8"))["totals"]}
+                    break
         return out
     sheet, key_path = _sheet_paths(ctx, kind)
     key = json.loads(key_path.read_text(encoding="utf-8"))["key"]
@@ -391,6 +425,9 @@ def main():
     p.add_argument("--labels", default="", help="pipeline labels for the value sheet, e.g. pilot,main")
     p = sub.add_parser("tally")
     p.add_argument("kind", choices=["q1", "value", "q2"])
+    p = sub.add_parser("rescore")
+    p.add_argument("kind", choices=["q2"])
+    p.add_argument("--reason", required=True)
     args = parser.parse_args()
     if args.cmd == "check":
         q2 = data.load_q2()
@@ -404,6 +441,8 @@ def main():
         out = asyncio.run(run_q2(cli.real_ctx(), args.provider, args.approved))
     elif args.cmd == "pipeline":
         out = asyncio.run(run_pipeline(cli.real_ctx(), args.label, args.questions.split(","), args.approved))
+    elif args.cmd == "rescore":
+        out = rescore_q2(cli.real_ctx(), args.reason)
     elif args.cmd == "sheet":
         out = make_sheet(cli.real_ctx(), args.kind, [x for x in args.labels.split(",") if x])
     else:

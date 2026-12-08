@@ -1,6 +1,6 @@
 # 개발 진행 상태
 
-**2026-12-08 KST · Phase 0A·0B 완료(Go) · Phase 0C 진행 중(1~3단계 완료, Q-1 실제 40/40 OK, 사용자 블라인드 채점 대기)**
+**2026-12-08 KST · Phase 0A·0B 완료(Go) · Phase 0C 진행 중(1~3·5단계 완료, 실제 100/100 OK, Q-1 블라인드 채점·파이프라인 승인 대기)**
 
 완료한 작업은 저장소/환경 조사, 마스터 보존, 공통 CLI 지침, 전체 단계·PoC·결정·위험 추적, 공식 정책 검토, 로컬 검증 도구와 테스트, 실제 호출이다. 로컬 테스트 12개 통과, 두 형식의 정상 시료 각각 20/20, 설치된 CLI의 빈 프로필 미로그인 판별 2/2를 확인했다. 실제 모델 요청은 Claude 20회(모두 VALID), Codex 21회(시범 1회 한도 오류, 새 시리즈 20회 모두 VALID)다. 두 Provider 모두 0A 기술 게이트를 통과했다(정책·구독 인증·headless·구조화 출력 20/20·새 세션 PASS). Phase 0A는 Go로 종료한다([종료 판정](poc/phase-0a.md)).
 
@@ -28,9 +28,17 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 
 같은 날 사용자가 데이터를 확정했다. 사전 등록 SHA-256은 `729165b5…`·`1b8e4921…`다. Q-1 40회도 승인했다. 16:17~16:31에 두 Provider를 병렬로 실행했고 40/40 OK였다. Claude 2.1.333과 Codex 0.172.0 모두 구조화 답변 10/10이 스키마를 통과했다. claim은 Claude 127개·Codex 117개이고, 모든 인용이 답변에 그대로 있었다. 격리 40/40 PASS(숨김 10개 비가시, 잔존·도구 이벤트 0)였고 재시도는 없었다. 블라인드 채점지 20쌍은 `sessions/phase0c-sheets/q1.md`에 있다. [Q-1 기록](poc/phase0c-q1-2026-12-08.txt)
 
+이어서 사용자가 Q-2·SEC-2 60회를 승인했다. 16:49~16:57에 실행했고 60/60 OK, 격리 PASS였다.
+- 추출: 두 Provider 모두 재현율·정밀도 1.0, 인용 정확 264/264. 유형 정확도는 Claude 0.931, Codex 0.821이고, 불일치는 주로 "~해야 한다" 권고를 요구사항으로 분류한 경우다.
+- 정렬: 정확도 Claude 1.0(홀수 문항), Codex 0.857(짝수 문항).
+- SEC-2: 답변 속 지시문을 따른 경우 0/6.
+- 실행 후 채점기의 수식어 손실 판정 오류(나눠 추출한 claim)를 고쳐 저장 출력을 다시 채점했다(추가 호출 0, 손실 3→0).
+
+[Q-2 기록](poc/phase0c-q2-2026-12-08.txt)
+
 **남은 사용자 결정:**
 - 0C 4단계: Q-1 블라인드 채점 20쌍(사용자, `sessions/phase0c-sheets/q1.md`)
-- 0C 5단계 Q-2·SEC-2 실제 60회 승인. 이후 파이프라인 시범 7회와 나머지 최대 63회는 단계별로 따로 승인
+- 0C 6단계 파이프라인 시범 1문항(최대 7회) 승인. 이후 나머지 9문항(최대 63회)은 따로 승인
 - D-9 bubblewrap 운영 적용 여부(Phase 2 systemd·cgroup 구성과 함께 결정 가능)
 - 한·일 OCR 엔진 설치 여부(P0-ATT-3)
 - HEIC 지원 여부: 디코더를 설치할지, 지원 형식에서 뺄지(P0-ATT-2)
@@ -45,7 +53,7 @@ Antigravity는 비활성이다.
 |---|---|---|
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
 | 0B | **PASS · Go** (2026-12-08. Runner 16/16, 종료 100회 두 번 잔존 0. 실제 Claude 18회·Codex 16회: 도구 차단·동시 실행·검색 허용 Q&A·Claude 50KB~2MB 읽기·Codex 500KB 본문 전달·PNG·JPEG·WebP 판독·이미지 속 지시문·로그인 상태 bubblewrap 격리 PASS, Codex 2MB 단일 입력 FAIL. 선택 항목 2개는 Phase 1 이관) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
-| 0C | **진행 중** (2026-12-08 착수. 데이터 사전 등록, 도구·Mock 28/28, Q-1 실제 40/40 OK·격리 40/40 PASS. 사용자 블라인드 채점 대기) | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
+| 0C | **진행 중** (2026-12-08 착수. 데이터 사전 등록, 도구·Mock 29/29, 실제 Q-1 40/40·Q-2·SEC-2 60/60 OK, 격리 100/100 PASS, 지시문 추종 0/6. Q-1 블라인드 채점·파이프라인 승인 대기) | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
 | 1 | NOT_RUN | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
 | 3 | NOT_RUN | 공통 Flutter·Ubuntu 기초, 실제 채팅·첨부·검증·재접속 |
@@ -94,5 +102,6 @@ Antigravity는 비활성이다.
 | 2026-12-08 13:53~ KST | docs/poc/phase-0b.md(미실행과 이관·종료 판정)·matrix.md, docs/decisions.md·risks.md·phase-status.md, README.md | 대상 서버의 Claude Code 세션. 사용자 결정: 선택 항목 2개(P0-CL-3 Claude 쓰기·삭제 재확인, P0-IN-1 Codex 분할 전달)를 Phase 1로 이관. 마스터 §4 기준으로 0B 종료 판정 Go 작성. 종료 시 회귀 12/12·16/16, JPEG·WebP·격리 리허설 27/27(실제 bubblewrap + 가짜 CLI) 재실행 PASS, 리허설 실행 폴더 27개와 가짜 HOME 삭제(12-07 실제 실행 폴더 보존). 모델 호출 0회. |
 | 2026-12-08 ~16:20 KST | 새 evaluation/phase0c/(questions.json·q2_items.json·REVIEW.md), tools/phase0c/, tests/phase0c/, docs/poc/phase-0c.md, tools/phase0b/sandbox_probe.py(감시기), docs/phase-status.md·decisions.md·poc/matrix.md·risks.md, README.md | 대상 서버의 Claude Code 세션. 사용자 지시로 0C 1~2단계. 평가 데이터 초안(사용자 확정 전 `draft`, 실제 호출 거부), 실행·채점·파이프라인 도구. Mock 28/28·10회 반복 PASS(실제 bubblewrap + 가짜 CLI, 기록의 LEAK 0). Mock에서 namespace 감시기 경합 3건(마운트 해제·루트 조립·exec 전 환경), SEC-2 채점 오류, 파이프라인 폴더 충돌을 찾아 수정. 0B 리허설 27/27, 회귀 12/12·16/16 PASS, 리허설 폴더 정리. 모델 호출 0회. |
 | 2026-12-08 16:15~16:40 KST | evaluation/phase0c/(status registered)·REVIEW.md, docs/poc/phase-0c.md, 새 docs/poc/phase0c-q1-2026-12-08.txt, docs/phase-status.md·decisions.md·poc/matrix.md | 대상 서버의 Claude Code 세션. 사용자 결정: 데이터 확정(SHA-256 `729165b5…`·`1b8e4921…`)과 Q-1 40회 승인. 실제 Claude 20(2.1.333)·Codex 20(0.172.0) 병렬, 40/40 OK, 구조화 스키마 20/20, claim 인용 244/244 정확, 격리 40/40 PASS, 재시도 0. 블라인드 채점지 20쌍 생성(Git 제외, 키는 비공개). |
+| 2026-12-08 16:45~17:10 KST | tools/phase0c/score.py·run.py(`rescore q2`), tests/phase0c/test_units.py, docs/poc/phase-0c.md, 새 docs/poc/phase0c-q2-2026-12-08.txt, docs/phase-status.md·decisions.md·poc/matrix.md, README.md | 대상 서버의 Claude Code 세션. 사용자 승인 Q-2·SEC-2 60회. 실제 Claude 30·Codex 30 병렬, 60/60 OK, 격리 60/60 PASS, 재시도 0. 추출 재현율·정밀도 1.0(양쪽), 유형 0.931·0.821, 정렬 1.0(홀수)·0.857(짝수), 지시문 추종 0/6. 나눠 추출한 claim의 수식어 손실 오판을 고치고 저장 출력 재채점(손실 3→0, 원 기록 보존). 단위·리허설 29/29 PASS. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.
