@@ -132,6 +132,39 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(sorted(result["rows"]["Q06"].values()), [0, 1, 2])
         self.assertIn("already exists", go_sheet(ctx, "q1")["refused"])
 
+    def test_judges_cross_grade_both_sheets(self):
+        ctx = self.ctx("judge")
+        for provider in cli.PROVIDERS:
+            go(run.run_q1(ctx, provider, 4, ["Q06", "Q10"]))
+        go(run.run_pipeline(ctx, "rehearsal", ["Q06"], 7))
+        self.assertIn("missing", go(run.run_judge(ctx, "claude", 5))["refused"])  # no sheets yet
+        go_sheet(ctx, "q1")
+        go_sheet(ctx, "value", ["rehearsal"])
+        self.assertIn("exactly 5", go(run.run_judge(ctx, "claude", 4))["refused"])
+        outs = {p: go(run.run_judge(ctx, p, 5)) for p in cli.PROVIDERS}
+        for provider, out in outs.items():
+            self.assertIsNone(out["stopped"], provider)
+            self.assertEqual(out["calls"], 5)
+            self.assertEqual({r["code"] for part in ("q1", "value") for r in out[part].values()}, {"OK"})
+            self.assertEqual(sum(r["search"] for r in out["q1"].values()), 2)  # the two Q10 pairs check sources
+            self.assertFalse(out["value"]["Q06"]["search"])
+            self.assertTrue(out["login_ok_after"])
+        self.assertEqual(outs["codex"]["value"]["Q06"]["order"], ["3", "2", "1"])
+        self.assertIn("already used", go(run.run_judge(ctx, "claude", 5))["refused"])
+
+        merged = run.judge_merge(ctx)
+        self.assertEqual(len(merged["q1"]["agreed"]), 4)
+        self.assertEqual(merged["value"]["agreed"], {"Q06": {"2": 1}})  # the fakes score by position
+        self.assertEqual(sorted(merged["value"]["disputed"]["Q06"]), ["1", "3"])
+        self.assertEqual(merged["filled"]["q1"]["entries"], 4)
+        self.assertEqual(run.tally(ctx, "q1")["claude"]["same"], 2)
+        with self.assertRaises(ValueError):
+            run.tally(ctx, "value")  # two answers wait for the user
+        self.assertEqual(run.fill(ctx, "value", run.parse_fill("value", "Q06:1=1,Q06:3=1"), "사용자")["entries"], 1)
+        self.assertEqual(sorted(run.tally(ctx, "value")["rows"]["Q06"].values()), [1, 1, 1])
+        self.assertIn("refused", run.judge_merge(ctx)["filled"]["q1"])  # never overwrites a filled sheet
+        self.assert_clean(ctx, 8 + 5 + 10)
+
     def test_q2_subset_scores_and_injection(self):
         ctx = self.ctx("q2")
         self.assertIn("exactly 4", go(run.run_q2(ctx, "claude", 30, ["Q2-01", "Q2-19"]))["refused"])

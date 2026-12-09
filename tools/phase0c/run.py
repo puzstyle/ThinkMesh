@@ -9,6 +9,10 @@
     python3 tools/phase0c/run.py sheet q1 | sheet value --labels pilot,main
     python3 tools/phase0c/run.py tally q1 | tally value | tally q2
     python3 tools/phase0c/run.py rescore q2 --reason "..."       stored Q-2 payloads, current scorer, no call
+    python3 tools/phase0c/run.py judge {claude|codex} --approved 30   AI grades both blind sheets (no key)
+    python3 tools/phase0c/run.py judge-merge                     agreed judgements into the sheets, no call
+    python3 tools/phase0c/run.py fill q1 --set P03=X,P07=SAME --note "..."      the user's rulings
+    python3 tools/phase0c/run.py fill value --set Q01:1=2,Q01:3=1 --note "..."
 
 Records go to ~/phase0c-private/ (outside Git). A record directory is never reused, nothing is
 retried, and a stop code (limit, auth, timeout, tool use, isolation) ends the batch at once.
@@ -21,6 +25,7 @@ import json
 import secrets
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -307,6 +312,19 @@ def _sheet_paths(ctx, name):
     return ctx.sessions / "phase0c-sheets" / f"{name}.md", ctx.private_root / "sheets" / f"{name}-key.json"
 
 
+def _pipeline_records(ctx, labels):
+    records = {}
+    for label in labels:
+        for folder in sorted((ctx.private_root / "pipeline" / label).iterdir()):
+            if (folder / "record.json").is_file():
+                records[folder.name] = json.loads((folder / "record.json").read_text(encoding="utf-8"))
+    return records
+
+
+def _singles(q1):
+    return {p: {qid: row["free"] for qid, row in q1[p].items()} for p in PROVIDERS}
+
+
 def make_sheet(ctx, kind, labels=()):
     sheet, key_path = _sheet_paths(ctx, kind)
     if sheet.exists() or key_path.exists():
@@ -317,18 +335,146 @@ def make_sheet(ctx, kind, labels=()):
     if kind == "q1":
         markdown, key = score.build_q1_sheet(qs, q1, seed)
     else:
-        records = {}
-        for label in labels:
-            for folder in sorted((ctx.private_root / "pipeline" / label).iterdir()):
-                if (folder / "record.json").is_file():
-                    records[folder.name] = json.loads((folder / "record.json").read_text(encoding="utf-8"))
-        singles = {p: {qid: row["free"] for qid, row in q1[p].items()} for p in PROVIDERS}
-        markdown, key = score.build_value_sheet(qs, singles, records, seed)
+        markdown, key = score.build_value_sheet(qs, _singles(q1), _pipeline_records(ctx, labels), seed)
     sheet.parent.mkdir(parents=True, exist_ok=True)
     key_path.parent.mkdir(parents=True, exist_ok=True)
     sheet.write_text(markdown, encoding="utf-8")
     _write(key_path, {"seed": seed, "key": key, "labels": list(labels)})
     return {"sheet": str(sheet), "entries": len(key)}
+
+
+def _key(ctx, kind):
+    return json.loads(_sheet_paths(ctx, kind)[1].read_text(encoding="utf-8"))
+
+
+def judge_entries(ctx):
+    """Both blind sheets as judge tasks: (stage, entry id, question, {sheet label: answer text}).
+
+    The texts come from the same helpers that wrote the sheets; the key only says which text sits under
+    which sheet label, and none of it (provider, condition) reaches the prompt."""
+    qs = {q["id"]: q for q in data.load_questions()["questions"]}
+    q1 = load_q1(ctx)
+    entries = []
+    for pid, info in sorted(_key(ctx, "q1")["key"].items()):
+        texts = score.q1_texts(q1[info["provider"]][info["question"]])
+        entries.append(("judge_q1", pid, qs[info["question"]], {"X": texts[info["X"]], "Y": texts[info["Y"]]}))
+    value = _key(ctx, "value")
+    records, singles = _pipeline_records(ctx, value["labels"]), _singles(q1)
+    for qid, labels in sorted(value["key"].items()):
+        texts = score.value_texts(singles, records[qid], qid)
+        entries.append(("judge_value", qid, qs[qid], {n: texts[c] for n, c in sorted(labels.items())}))
+    return entries
+
+
+def judge_prompt(stage, q, answers, date, rubric):
+    """Web search only where the registered rubric asks for a run-day check (verify_at_run)."""
+    search = bool(q.get("verify_at_run"))
+    if stage == "judge_q1":
+        return prompts.judge_q1(q["question"], score.keys_block(q), answers, date, search), search
+    return prompts.judge_value(q["question"], score.keys_block(q), answers, date, search, rubric), search
+
+
+async def run_judge(ctx, provider, approved):
+    try:
+        entries = judge_entries(ctx)
+    except (OSError, ValueError, KeyError) as exc:
+        return {"refused": f"blind sheets or their records missing: {exc}"}
+    if approved != len(entries):
+        return {"refused": f"judge needs exactly {len(entries)} approved calls"}
+    refusal = _draft_refusal(ctx, data.QUESTIONS)
+    if refusal:
+        return {"refused": refusal}
+    series = ctx.private_root / "judge" / provider
+    workspace, refusal = await _open(ctx, [provider], f"judge-{provider}")
+    refusal = refusal or _reserve(series)
+    if refusal:
+        return {"refused": refusal}
+    budget, log = Budget(approved), []
+    caller = make_caller(ctx, series, workspace, budget, log)
+    rubric = data.load_questions()["rubric"]["value_score"]
+    summary = {"study": "judge", "provider": provider, "version": ctx.versions[provider], "date": ctx.date,
+               "data": data.digests(), "workspace": str(workspace), "q1": {}, "value": {}, "stopped": None}
+    try:
+        for stage, entry, q, texts in entries:
+            order = score.judge_order(provider, list(texts))
+            prompt, search = judge_prompt(stage, q, [texts[label] for label in order], ctx.date, rubric)
+            res = await caller(stage, provider, prompt, schemas.ALL[stage], search, label=f"{entry}-")
+            row = {"code": res["code"], "attempt": res["attempt"], "order": order, "search": search,
+                   "urls": res.get("urls", []), "seconds": res.get("seconds")}
+            if res["code"] == "OK" and stage == "judge_q1":
+                row["verdict"] = res["payload"]["verdict"]
+                row["mark"] = score.pair_mark(row["verdict"], order)
+            elif res["code"] == "OK":
+                row["scores"] = score.value_scores(res["payload"], order)
+                if row["scores"] is None:
+                    row["code"] = "INCOMPLETE_SCORES"
+            summary["q1" if stage == "judge_q1" else "value"][entry] = row
+    except Stop as stop:
+        summary["stopped"] = _brief(stop.result)
+    summary["calls"] = budget.used
+    summary["login_ok_after"] = await cli.real_probe.logged_in(
+        provider, ctx.binaries[provider], ctx.envs[provider], str(workspace))
+    _write(series / "summary.json", summary)
+    return summary
+
+
+def judge_merge(ctx):
+    """Agreement of the two judges; agreed entries go into the sheets, disputed ones wait for the user."""
+    sums = {}
+    for provider in PROVIDERS:
+        path = ctx.private_root / "judge" / provider / "summary.json"
+        if not path.is_file():
+            return {"refused": f"{provider} judge record missing"}
+        sums[provider] = json.loads(path.read_text(encoding="utf-8"))
+    q1_key, value_key = _key(ctx, "q1")["key"], _key(ctx, "value")["key"]
+    marks = {p: {e: r.get("mark") for e, r in s["q1"].items()} for p, s in sums.items()}
+    scores = {p: {e: r.get("scores") for e, r in s["value"].items()} for p, s in sums.items()}
+    q1_agreed, q1_disputed = score.merge_marks(marks, sorted(q1_key))
+    v_agreed, v_disputed = score.merge_scores(scores, value_key)
+    position = {p: dict(Counter(r.get("verdict") for r in s["q1"].values())) for p, s in sums.items()}
+    out = {"q1": {"agreed": q1_agreed, "disputed": q1_disputed},
+           "value": {"agreed": v_agreed, "disputed": v_disputed},
+           "q1_verdicts_by_position": position,
+           "not_ok": {p: sorted(e for part in ("q1", "value") for e, r in s[part].items() if r["code"] != "OK")
+                      for p, s in sums.items()},
+           "calls": {p: s["calls"] for p, s in sums.items()}, "stopped": {p: s["stopped"] for p, s in sums.items()}}
+    _write(ctx.private_root / "judge" / "merged.json", out)
+    note = "AI 채점자 2명(Claude·Codex) 일치"
+    out["filled"] = {"q1": fill(ctx, "q1", q1_agreed, note),
+                     "value": fill(ctx, "value", v_agreed, note)}
+    return out
+
+
+def fill(ctx, kind, values, note):
+    """Write judgements into a blind sheet without touching any entry that is already filled."""
+    sheet = _sheet_paths(ctx, kind)[0]
+    markdown = sheet.read_text(encoding="utf-8")
+    try:
+        if kind == "q1":
+            filled = score.fill_q1_sheet(markdown, values, note)
+        else:
+            filled = score.fill_value_sheet(markdown, values, note)
+    except ValueError as exc:
+        return {"refused": str(exc)}
+    sheet.write_text(filled, encoding="utf-8")
+    return {"sheet": str(sheet), "entries": len(values)}
+
+
+def parse_fill(kind, spec):
+    """'P03=X,P07=SAME' or 'Q01:1=2,Q01:3=1' into fill() values."""
+    values = {}
+    for item in (s.strip() for s in spec.split(",") if s.strip()):
+        target, value = item.split("=")
+        if kind == "q1":
+            if value not in score.MARKS:
+                raise ValueError(f"{item}: mark must be X, Y or SAME")
+            values[target] = value
+        else:
+            qid, label = target.split(":")
+            if value not in ("0", "1", "2") or label not in ("1", "2", "3"):
+                raise ValueError(f"{item}: answer 1-3, score 0-2")
+            values.setdefault(qid, {})[label] = int(value)
+    return values
 
 
 def tally(ctx, kind):
@@ -428,6 +574,14 @@ def main():
     p = sub.add_parser("rescore")
     p.add_argument("kind", choices=["q2"])
     p.add_argument("--reason", required=True)
+    p = sub.add_parser("judge")
+    p.add_argument("provider", choices=PROVIDERS)
+    p.add_argument("--approved", type=int, required=True)
+    sub.add_parser("judge-merge")
+    p = sub.add_parser("fill")
+    p.add_argument("kind", choices=["q1", "value"])
+    p.add_argument("--set", required=True, dest="spec")
+    p.add_argument("--note", required=True)
     args = parser.parse_args()
     if args.cmd == "check":
         q2 = data.load_q2()
@@ -443,6 +597,15 @@ def main():
         out = asyncio.run(run_pipeline(cli.real_ctx(), args.label, args.questions.split(","), args.approved))
     elif args.cmd == "rescore":
         out = rescore_q2(cli.real_ctx(), args.reason)
+    elif args.cmd == "judge":
+        out = asyncio.run(run_judge(cli.real_ctx(), args.provider, args.approved))
+    elif args.cmd == "judge-merge":
+        out = judge_merge(cli.real_ctx())
+    elif args.cmd == "fill":
+        try:
+            out = fill(cli.real_ctx(), args.kind, parse_fill(args.kind, args.spec), args.note)
+        except ValueError as exc:
+            out = {"refused": str(exc)}
     elif args.cmd == "sheet":
         out = make_sheet(cli.real_ctx(), args.kind, [x for x in args.labels.split(",") if x])
     else:

@@ -34,7 +34,7 @@ STOP_CODES = {"TIMEOUT", "QUOTA_EXCEEDED", "RATE_LIMITED", "AUTH_REQUIRED", "AUT
               "ISOLATION_FAIL", "OUTPUT_TOO_LARGE", "PROVIDER_ERROR", "INVALID_ENVELOPE", "INCOMPLETE_STREAM",
               "PROCESS_LEFT", "PROMPT_TOO_LARGE"}
 TIMEOUTS = {"free": 240, "answer": 300, "extract": 240, "align": 240, "evidence": 600, "synth": 420,
-            "validate": 300, "revise": 420}
+            "validate": 300, "revise": 420, "judge_q1": 600, "judge_value": 600}
 MAX_PROMPT = 100_000
 MiB = 1024 * 1024
 

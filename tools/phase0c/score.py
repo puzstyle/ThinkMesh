@@ -150,11 +150,28 @@ def _quote_block(text):
     return "\n".join("> " + line if line.strip() else ">" for line in (text or "").splitlines()) or "> (빈 답변)"
 
 
-def _keys_block(question):
+def keys_block(question):
+    """The reference the blind sheets and the AI judges see: key points, critical errors, run-day checks."""
     lines = [f"- {'필수' if k['required'] else '선택'} {k['id']}: {k['text']}" for k in question["key_points"]]
     lines += [f"- 치명 오류: {e}" for e in question["critical_errors"]]
     lines += [f"- 실행일 확인 필요: {v}" for v in question.get("verify_at_run", [])]
     return "\n".join(lines)
+
+
+def q1_texts(res):
+    """The two answer texts of one Q-1 pair exactly as the blind sheet shows them."""
+    structured = res["structured"]
+    return {"free": res["free"].get("text", "") if res["free"]["code"] == "OK" else f"(답변 실패: {res['free']['code']})",
+            "structured": structured["payload"]["answer_markdown"] if structured["code"] == "OK"
+            else f"(답변 실패: {structured['code']})"}
+
+
+def value_texts(singles, rec, qid):
+    """The three answers of one value question exactly as the blind sheet shows them, by condition."""
+    texts = {p: singles[p][qid] for p in ("claude", "codex")}
+    texts = {p: r.get("text", "") if r["code"] == "OK" else f"(답변 실패: {r['code']})" for p, r in texts.items()}
+    texts["pipeline"] = rec.get("final_markdown") or f"(파이프라인 실패: {rec.get('status')})"
+    return texts
 
 
 def build_q1_sheet(questions, results, seed):
@@ -170,16 +187,13 @@ def build_q1_sheet(questions, results, seed):
         pid = f"P{n:02d}"
         res = results[provider][q["id"]]
         structured = res["structured"]
-        texts = {"free": res["free"].get("text", "") if res["free"]["code"] == "OK"
-                 else f"(답변 실패: {res['free']['code']})",
-                 "structured": structured["payload"]["answer_markdown"] if structured["code"] == "OK"
-                 else f"(답변 실패: {structured['code']})"}
+        texts = q1_texts(res)
         x_is = rng.choice(["free", "structured"])
         y_is = "structured" if x_is == "free" else "free"
         key[pid] = {"question": q["id"], "provider": provider, "X": x_is, "Y": y_is,
                     "structured_invalid": structured["code"] != "OK", "free_invalid": res["free"]["code"] != "OK"}
         parts += [f"\n## {pid} · {q['id']} ({q['type']})\n", f"**질문**\n\n{_quote_block(q['question'])}\n",
-                  f"**참고 정답 요점**\n\n{_keys_block(q)}\n", f"### 답변 X\n\n{_quote_block(texts[x_is])}\n",
+                  f"**참고 정답 요점**\n\n{keys_block(q)}\n", f"### 답변 X\n\n{_quote_block(texts[x_is])}\n",
                   f"### 답변 Y\n\n{_quote_block(texts[y_is])}\n", "**판정** (하나만 x)\n",
                   *[f"- [ ] {label}" for label in MARKS.values()], "\n메모:\n"]
     return "\n".join(parts) + "\n", key
@@ -243,15 +257,12 @@ def build_value_sheet(questions, singles, pipeline, seed):
     for q in questions:
         if q["id"] not in pipeline:
             continue
-        rec = pipeline[q["id"]]
-        texts = {"claude": singles["claude"][q["id"]], "codex": singles["codex"][q["id"]]}
-        texts = {p: r.get("text", "") if r["code"] == "OK" else f"(답변 실패: {r['code']})" for p, r in texts.items()}
-        texts["pipeline"] = rec.get("final_markdown") or f"(파이프라인 실패: {rec.get('status')})"
+        texts = value_texts(singles, pipeline[q["id"]], q["id"])
         conds = list(texts)
         rng.shuffle(conds)
         key[q["id"]] = {str(n): c for n, c in enumerate(conds, 1)}
         parts += [f"\n## {q['id']} · {q['type']}\n", f"**질문**\n\n{_quote_block(q['question'])}\n",
-                  f"**정답 요점과 치명 오류**\n\n{_keys_block(q)}\n"]
+                  f"**정답 요점과 치명 오류**\n\n{keys_block(q)}\n"]
         for n, cond in enumerate(conds, 1):
             parts.append(f"### 답변 {n}\n\n{_quote_block(texts[cond])}\n")
         parts += ["**점수** (0/1/2)\n", "- 답변 1 = ", "- 답변 2 = ", "- 답변 3 = ", "\n메모:\n"]
@@ -287,3 +298,95 @@ def tally_value(scores, key):
     better = {c: sum(1 for r in rows.values() if r["pipeline"] > r[c]) for c in ("claude", "codex")}
     worse = {c: sum(1 for r in rows.values() if r["pipeline"] < r[c]) for c in ("claude", "codex")}
     return {"conditions": summary, "pipeline_better_than": better, "pipeline_worse_than": worse, "rows": rows}
+
+
+# AI cross grading of the blind sheets (user decision 2026-12-08): Claude and Codex each grade both sheets
+# without the key; where they agree the sheet is filled, where they differ the user decides.
+
+def judge_order(provider, labels):
+    """Claude reads the answers in sheet order and Codex in reverse, so a judge that favours a position
+    produces a disagreement for the user instead of a silent bias."""
+    return list(labels) if provider == "claude" else list(reversed(labels))
+
+
+def pair_mark(verdict, order):
+    """A pair verdict about answer 1/2 back to the sheet mark X, Y or SAME."""
+    if verdict == "SIMILAR":
+        return "SAME"
+    return order[0] if verdict == "ANSWER_1_WORSE" else order[1]
+
+
+def value_scores(payload, order):
+    """Scores about answer 1..n back to sheet labels; None unless every answer got exactly one score."""
+    got = {}
+    for row in payload.get("scores", []):
+        n = int(row["answer"])
+        if not 1 <= n <= len(order) or order[n - 1] in got:
+            return None
+        got[order[n - 1]] = int(row["score"])
+    return got if len(got) == len(order) else None
+
+
+def merge_marks(judges, entries):
+    """judges[provider] = {pair: mark or None}. Returns (agreed {pair: mark}, disputed {pair: {provider: mark}})."""
+    agreed, disputed = {}, {}
+    for pid in entries:
+        got = {p: judges.get(p, {}).get(pid) for p in ("claude", "codex")}
+        if None not in got.values() and len(set(got.values())) == 1:
+            agreed[pid] = got["claude"]
+        else:
+            disputed[pid] = got
+    return agreed, disputed
+
+
+def merge_scores(judges, key):
+    """judges[provider] = {qid: {label: score} or None}. Agreement is decided per answer."""
+    agreed, disputed = {}, {}
+    for qid, labels in key.items():
+        for label in labels:
+            got = {p: (judges.get(p, {}).get(qid) or {}).get(label) for p in ("claude", "codex")}
+            if None not in got.values() and len(set(got.values())) == 1:
+                agreed.setdefault(qid, {})[label] = got["claude"]
+            else:
+                disputed.setdefault(qid, {})[label] = got
+    return agreed, disputed
+
+
+def _rebuild(markdown, edit):
+    """Apply edit(entry_id, section) to every '## ' section of a sheet and join it back unchanged otherwise."""
+    parts = re.split(r"(?m)^(?=## )", markdown)
+    return "".join(edit(p[3:].split(" ", 1)[0].strip(), p) if p.startswith("## ") else p for p in parts)
+
+
+def _note(section, note):
+    """Append a note to the section's memo line (a second fill of the same question adds to it)."""
+    if not note:
+        return section
+    return re.sub(r"(?m)^메모:(.*)$", lambda m: f"메모:{m.group(1)}{' ·' if m.group(1).strip() else ''} {note}",
+                  section, count=1)
+
+
+def fill_q1_sheet(markdown, marks, note=""):
+    """Tick the given marks; refuses (ValueError) to touch a pair that already has a tick."""
+    def edit(pid, section):
+        if pid not in marks:
+            return section
+        if re.search(r"(?m)^- \[[xX]\] ", section):
+            raise ValueError(f"{pid} is already marked")
+        label = MARKS[marks[pid]]
+        return _note(section.replace(f"- [ ] {label}", f"- [x] {label}", 1), note)
+    return _rebuild(markdown, edit)
+
+
+def fill_value_sheet(markdown, scores, note=""):
+    """Write the given scores {qid: {label: score}}; refuses to overwrite a score already written."""
+    def edit(qid, section):
+        if qid not in scores:
+            return section
+        for label, value in scores[qid].items():
+            blank = f"\n- 답변 {label} = \n"
+            if blank not in section:
+                raise ValueError(f"{qid} answer {label} is already scored")
+            section = section.replace(blank, f"\n- 답변 {label} = {value}\n", 1)
+        return _note(section, note)
+    return _rebuild(markdown, edit)

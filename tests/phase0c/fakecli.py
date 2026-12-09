@@ -17,7 +17,12 @@ REPO = __REPO__
 LEAK = " LEAK" if os.path.exists(os.path.join(REPO, "AGENTS.md")) else ""
 
 
-def stage_of(schema, search):
+def stage_of(schema, search, prompt=""):
+    # Judges are told the JSON shape in the prompt (Claude with web search gets no schema option).
+    if '"verdict":"SIMILAR"' in prompt:
+        return "judge_q1"
+    if '{"scores":[' in prompt:
+        return "judge_value"
     if schema is None:
         return "evidence" if search else "free"
     keys = set(schema.get("properties", {}))
@@ -76,6 +81,14 @@ def payload(stage, prompt):
         if stage == "revise":
             out["changes"] = ["모의 수정"]
         return out
+    if stage == "judge_q1":
+        side = {"missing_required": [], "critical_errors": []}
+        return {"answer_1": side, "answer_2": side, "verdict": "SIMILAR", "reason": "모의" + LEAK, "checked": []}
+    if stage == "judge_value":
+        # Scores follow the position (2, 1, 0), so judges reading in opposite orders disagree on the ends.
+        n = prompt.count('<answer id="')
+        return {"scores": [{"answer": str(i), "score": str(max(0, 3 - i)), "missing_required": [],
+                            "critical_errors": [], "reason": "모의" + LEAK} for i in range(1, n + 1)], "checked": []}
     if stage == "validate":
         bad = SCENARIO == "validate_fail"
         return {"overall": "fail" if bad else "pass", "new_fact_claims": [],
@@ -100,7 +113,7 @@ if args[:2] == ["auth", "status"]:
 prompt = args[args.index("--") + 1]
 schema = json.loads(args[args.index("--json-schema") + 1]) if "--json-schema" in args else None
 search = args[args.index("--tools") + 1] == "WebSearch"
-stage = stage_of(schema, search)
+stage = stage_of(schema, search, prompt)
 time.sleep(0.3)
 if rate_limited(stage):
     print(json.dumps({"type": "result", "subtype": "error", "is_error": True,
@@ -140,7 +153,7 @@ search = "--search" in args
 schema = json.loads(open(args[args.index("--output-schema") + 1]).read()) if "--output-schema" in args else None
 out = args[args.index("-o") + 1]
 prompt = args[-1]
-stage = stage_of(schema, search)
+stage = stage_of(schema, search, prompt)
 time.sleep(0.3)
 print(json.dumps({"type": "thread.started", "thread_id": "th"}))
 if rate_limited(stage):

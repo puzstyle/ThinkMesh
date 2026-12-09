@@ -228,6 +228,74 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(out["pipeline_better_than"], {"claude": 1, "codex": 1})
 
 
+class JudgeTests(unittest.TestCase):
+    """AI cross grading of the blind sheets: blind prompts, order mapping, merge and sheet filling."""
+    QS = {q["id"]: q for q in QS["questions"]}
+
+    def test_prompts_are_blind_and_search_follows_the_rubric(self):
+        rubric = QS["rubric"]["value_score"]
+        for qid, stage, n in (("Q03", "judge_q1", 2), ("Q01", "judge_value", 3)):
+            q = self.QS[qid]
+            answers = [f"본문{i}" for i in range(n)]
+            prompt, search = runner.judge_prompt(stage, q, answers, "2026-12-08", rubric)
+            self.assertEqual(search, qid == "Q01")  # Q01 has a run-day check, Q03 has none
+            self.assertFalse(re.search(r"(?i)claude|codex|chatgpt|structured|pipeline|구조화|파이프라인|자유 답변",
+                                       prompt), qid)
+            for i, text in enumerate(answers, 1):
+                self.assertIn(f"<answer id=\"{i}\">\n{text}\n</answer>", prompt)
+            self.assertIn(q["key_points"][0]["text"], prompt)
+            self.assertIn("웹 검색만" if search else "도구는 쓸 수 없으니", prompt)
+
+    def test_answer_order_maps_back_to_sheet_labels(self):
+        for provider, verdict, mark in (("claude", "ANSWER_1_WORSE", "X"), ("codex", "ANSWER_1_WORSE", "Y"),
+                                        ("codex", "ANSWER_2_WORSE", "X"), ("claude", "SIMILAR", "SAME")):
+            self.assertEqual(score.pair_mark(verdict, score.judge_order(provider, ["X", "Y"])), mark)
+        order = score.judge_order("codex", ["1", "2", "3"])
+        self.assertEqual(order, ["3", "2", "1"])
+        payload = {"scores": [{"answer": "1", "score": "2"}, {"answer": "2", "score": "1"}, {"answer": "3", "score": "0"}]}
+        self.assertEqual(score.value_scores(payload, order), {"3": 2, "2": 1, "1": 0})
+        self.assertIsNone(score.value_scores({"scores": payload["scores"][:2]}, order))
+        self.assertIsNone(score.value_scores({"scores": payload["scores"] + [payload["scores"][0]]}, order))
+        self.assertFalse(schemas.valid(schemas.JUDGE_VALUE, {**payload, "checked": []}))  # per-answer fields missing
+        full = {"scores": [{**s, "missing_required": [], "critical_errors": [], "reason": "r"} for s in payload["scores"]],
+                "checked": []}
+        self.assertTrue(schemas.valid(schemas.JUDGE_VALUE, full))
+
+    def test_merge_fills_agreed_then_user_rulings(self):
+        results = {p: {qid: {"free": {"code": "OK", "text": "가"}, "structured": {"code": "OK",
+                                                                               "payload": {"answer_markdown": "나"}}}
+                       for qid in ("Q01", "Q02")} for p in ("claude", "codex")}
+        markdown, key = score.build_q1_sheet(QS["questions"], results, seed=5)
+        judges = {"claude": {"P01": "X", "P02": "SAME", "P03": "Y", "P04": "SAME"},
+                  "codex": {"P01": "X", "P02": "Y", "P03": None, "P04": "SAME"}}
+        agreed, disputed = score.merge_marks(judges, sorted(key))
+        self.assertEqual(agreed, {"P01": "X", "P04": "SAME"})
+        self.assertEqual(disputed["P03"], {"claude": "Y", "codex": None})
+        filled = score.fill_q1_sheet(markdown, agreed, "AI 일치")
+        with self.assertRaises(ValueError):
+            score.parse_q1_sheet(filled, key)  # disputed pairs are still open
+        filled = score.fill_q1_sheet(filled, {"P02": "Y", "P03": "SAME"}, "사용자")
+        self.assertEqual(score.parse_q1_sheet(filled, key), {"P01": "X", "P02": "Y", "P03": "SAME", "P04": "SAME"})
+        self.assertIn("메모: AI 일치", re.search(r"(?ms)^## P01 .*?(?=^## |\Z)", filled).group(0))
+        with self.assertRaises(ValueError):
+            score.fill_q1_sheet(filled, {"P01": "Y"})
+
+        singles = {p: {"Q06": {"code": "OK", "text": p}} for p in ("claude", "codex")}
+        markdown, vkey = score.build_value_sheet(QS["questions"], singles, {"Q06": {"final_markdown": "최종"}}, seed=2)
+        agreed, disputed = score.merge_scores({"claude": {"Q06": {"1": 2, "2": 1, "3": 0}},
+                                               "codex": {"Q06": {"1": 0, "2": 1, "3": 2}}}, vkey)
+        self.assertEqual((agreed, sorted(disputed["Q06"])), ({"Q06": {"2": 1}}, ["1", "3"]))
+        filled = score.fill_value_sheet(markdown, agreed, "AI 일치")
+        filled = score.fill_value_sheet(filled, {"Q06": {"1": 1, "3": 2}}, "사용자")
+        self.assertEqual(score.parse_value_sheet(filled, vkey), {"Q06": {"1": 1, "2": 1, "3": 2}})
+        self.assertIn("메모: AI 일치 · 사용자", filled)
+        with self.assertRaises(ValueError):
+            score.fill_value_sheet(filled, {"Q06": {"2": 0}})
+        self.assertEqual(runner.parse_fill("value", "Q06:1=2,Q06:3=0"), {"Q06": {"1": 2, "3": 0}})
+        with self.assertRaises(ValueError):
+            runner.parse_fill("q1", "P01=Z")
+
+
 class CliTests(unittest.TestCase):
     def test_argv_profiles(self):
         argv = cli.claude_inner("질문", schemas.ANSWER, False)

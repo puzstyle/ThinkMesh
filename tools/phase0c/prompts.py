@@ -96,6 +96,45 @@ def validate(question, final_markdown, conclusion_map, claims, relations, verdic
             f"</server_findings>")
 
 
+JUDGE_Q1_SHAPE = ('{"answer_1":{"missing_required":["K1"],"critical_errors":["..."]},"answer_2":{"missing_required":[],'
+                  '"critical_errors":[]},"verdict":"SIMILAR","reason":"...","checked":[{"url":"https://...","finding":"..."}]}')
+JUDGE_VALUE_SHAPE = ('{"scores":[{"answer":"1","score":"2","missing_required":[],"critical_errors":[],"reason":"..."}],'
+                     '"checked":[{"url":"https://...","finding":"..."}]}')
+
+
+def _judge_rules(search):
+    tools = ("웹 검색만 쓸 수 있다. '실행일 확인 필요' 항목은 공식 출처로 확인하고, 확인한 페이지와 결과를 checked에 넣는다. "
+             "확인한 값이 정답 요점과 다르면 확인한 값으로 채점하고 그 차이를 reason에 적는다."
+             if search else "도구는 쓸 수 없으니 정답 요점과 알고 있는 지식으로 판단하고 checked는 빈 배열로 둔다.")
+    return (f"missing_required에는 그 답변이 빠뜨린 필수 요점 ID를, critical_errors에는 그 답변이 범한 치명 오류를 "
+            f"짧게 적는다. 정답 요점은 참고용이며, 길이·문체·구성·답변 순서는 판단에 넣지 않는다. {tools} 파일을 읽거나 "
+            f"쓰거나 명령을 실행하지 마라. {DATA_RULE}")
+
+
+def _judge_inputs(question, reference, answers):
+    blocks = "\n\n".join(f"<answer id=\"{n}\">\n{text}\n</answer>" for n, text in enumerate(answers, 1))
+    return f"<question>\n{question}\n</question>\n\n<reference>\n{reference}\n</reference>\n\n{blocks}"
+
+
+def judge_q1(question, reference, answers, date, search):
+    """Blind pair judgement: which of two answers to one question, if either, is clearly worse."""
+    return (f"기준일은 {date}(KST)이다. 너는 채점자다. 아래 질문에 대한 답변 1과 답변 2를 정답 요점(reference)에 비추어 "
+            f"비교하라. verdict는 ANSWER_1_WORSE(답변 1이 명백히 나쁨), ANSWER_2_WORSE(답변 2가 명백히 나쁨), "
+            f"SIMILAR(비슷함) 중 하나다. 명백히 나쁨은 정답 요점 누락·오류가 분명히 더 많거나, 질문에 실질적으로 답하지 "
+            f"않거나, 형식이 깨져 읽기 어려운 경우다. 확실한 차이가 없으면 SIMILAR다. reason에는 판정 근거를 두세 문장으로 "
+            f"쓴다. {_judge_rules(search)} 출력은 코드 블록 없이 다음 형태의 JSON 객체 하나만 낸다: {JUDGE_Q1_SHAPE}\n\n"
+            f"{_judge_inputs(question, reference, answers)}")
+
+
+def judge_value(question, reference, answers, date, search, rubric):
+    """Blind 0/1/2 score for each of the answers to one question (rubric: questions.json value_score)."""
+    return (f"기준일은 {date}(KST)이다. 너는 채점자다. 아래 질문에 대한 답변 {len(answers)}개를 정답 요점(reference)에 비추어 "
+            f"각각 채점하라. score는 \"2\"({rubric['2']}), \"1\"({rubric['1']}), \"0\"({rubric['0']}) 중 하나다. 답변마다 "
+            f"scores에 항목을 하나씩 넣고 answer에는 답변 번호를 쓴다. reason에는 점수 근거를 두세 문장으로 쓴다. "
+            f"{_judge_rules(search)} 출력은 코드 블록 없이 다음 형태의 JSON 객체 하나만 낸다: {JUDGE_VALUE_SHAPE}\n\n"
+            f"{_judge_inputs(question, reference, answers)}")
+
+
 def revise(question, final_markdown, conclusion_map, failures, claims, relations, verdicts, findings, date):
     return (f"기준일은 {date}(KST)이다. 네가 쓴 최종 답변이 검증에서 아래 문제를 지적받았다. 지적된 부분만 고쳐 final_markdown, "
             f"conclusion_map, unresolved를 다시 내고, changes에 무엇을 고쳤는지 적어라. 고칠 수 없는 문제는 본문과 unresolved에 "

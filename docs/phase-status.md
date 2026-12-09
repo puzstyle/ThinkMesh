@@ -1,6 +1,6 @@
 # 개발 진행 상태
 
-**2026-12-08 KST · Phase 0A·0B 완료(Go) · Phase 0C 진행 중(실제 호출 단계 완료 160/160 OK, 사용자 채점 두 가지 대기)**
+**2026-12-08 KST · Phase 0A·0B·0C 완료(Go) · Phase 1 착수는 사용자 지시 대기**
 
 완료한 작업은 저장소/환경 조사, 마스터 보존, 공통 CLI 지침, 전체 단계·PoC·결정·위험 추적, 공식 정책 검토, 로컬 검증 도구와 테스트, 실제 호출이다. 로컬 테스트 12개 통과, 두 형식의 정상 시료 각각 20/20, 설치된 CLI의 빈 프로필 미로그인 판별 2/2를 확인했다. 실제 모델 요청은 Claude 20회(모두 VALID), Codex 21회(시범 1회 한도 오류, 새 시리즈 20회 모두 VALID)다. 두 Provider 모두 0A 기술 게이트를 통과했다(정책·구독 인증·headless·구조화 출력 20/20·새 세션 PASS). Phase 0A는 Go로 종료한다([종료 판정](poc/phase-0a.md)).
 
@@ -50,11 +50,25 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 - 주관과 검증자가 묶여 있어 원인을 분리할 수 없다. 실제 품질은 가치 채점으로 판단한다.
 - 수정본의 결론 지도가 본문과 어긋나는 문제(7~20건)를 발견했다.
 
-가치 채점지(10문항 × 답변 3개)는 `sessions/phase0c-sheets/value.md`에 만들었다. 0C 실제 호출은 모두 160회다(Q-1 40, Q-2·SEC-2 60, 파이프라인 60). [9문항 기록](poc/phase0c-pipeline-main-2026-12-08.txt)
+가치 채점지(10문항 × 답변 3개)는 `sessions/phase0c-sheets/value.md`에 만들었다. [9문항 기록](poc/phase0c-pipeline-main-2026-12-08.txt)
+
+사용자 결정으로 두 블라인드 채점을 Claude·Codex 교차 채점으로 바꿨다. 사용자는 실행 세션이 제시한 선택지 중 2번을 골랐다("2번으로 진행해줘. 승인할께").
+- 18:25~18:33에 실행했다. 60/60 OK, 격리 60/60 PASS, 재시도 0이었다. 프롬프트에는 키(조건·Provider)가 없었다.
+- 판정 일치는 Q-1 16/20쌍, 가치 23/30답변이다. 갈린 11건은 사용자가 키를 보기 전에 고른 규칙으로 정했다. Q-1은 둘 다 나쁨일 때만 나쁨으로 보고, 가치는 낮은 점수를 쓴다.
+- Q-1: 구조화가 명백히 나쁨은 Claude 0/10, Codex 1/10이다. 두 Provider 모두 답변과 claim을 동시에 생성한다. Codex는 경계선이다(Codex 채점자 단독이면 2/10).
+- 가치: 평균은 파이프라인 1.6, Claude 단일 1.5, Codex 단일 1.8이다. 높은 점수 기준으로는 모두 1.9다. 파이프라인이 Codex 단일보다 나은 문항은 0, 못한 문항은 2다. 이번 10문항에서 단일 대비 우위는 확인되지 않았다.
+- Claude 검증을 통과한 VALIDATED 5문항의 평균(1.4)이 COMPLETED_WITH_ISSUES 5문항(1.8)보다 낮았다.
+
+[채점 기록](poc/phase0c-judge-2026-12-08.txt)
+
+**0C 종료 판정: Go (2026-12-08).** 마스터 §4의 완료 기준 세 가지를 실제 호출로 측정했다. 자유/구조화 비교는 PASS(분리 불필요), 한국어 claim 20문항은 PASS(측정 완료)다. 단일 대비 초기 가치는 측정 완료이며 우위는 확인되지 않았다. 마스터 §33.2에 따라 Phase 1 평가에서 다룬다.
+- 0C 실제 호출은 220회다(Q-1 40, Q-2·SEC-2 60, 파이프라인 60, AI 채점 60). 모두 OK, 격리 220/220 PASS, 허용 밖 도구 사용 0이었다.
+- 종료 시 0C 34/34(실제 bubblewrap + 가짜 CLI), 회귀 12/12·16/16을 다시 확인했다.
+
+[종료 판정](poc/phase-0c.md#phase-0c-종료-판정)
 
 **남은 사용자 결정:**
-- 0C 4단계: Q-1 블라인드 채점 20쌍(사용자, `sessions/phase0c-sheets/q1.md`)
-- 0C 가치 비교 채점 10문항 × 답변 3개(사용자, `sessions/phase0c-sheets/value.md`). 두 채점이 끝나면 0C 판정
+- Phase 1 착수 지시
 - D-9 bubblewrap 운영 적용 여부(Phase 2 systemd·cgroup 구성과 함께 결정 가능)
 - 한·일 OCR 엔진 설치 여부(P0-ATT-3)
 - HEIC 지원 여부: 디코더를 설치할지, 지원 형식에서 뺄지(P0-ATT-2)
@@ -69,7 +83,7 @@ Antigravity는 비활성이다.
 |---|---|---|
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
 | 0B | **PASS · Go** (2026-12-08. Runner 16/16, 종료 100회 두 번 잔존 0. 실제 Claude 18회·Codex 16회: 도구 차단·동시 실행·검색 허용 Q&A·Claude 50KB~2MB 읽기·Codex 500KB 본문 전달·PNG·JPEG·WebP 판독·이미지 속 지시문·로그인 상태 bubblewrap 격리 PASS, Codex 2MB 단일 입력 FAIL. 선택 항목 2개는 Phase 1 이관) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
-| 0C | **진행 중** (2026-12-08 착수. 데이터 사전 등록, 도구·Mock 30/30, 실제 Q-1 40/40·Q-2·SEC-2 60/60·파이프라인 10문항 60/60 OK, 격리 160/160 PASS, 지시문 추종 0/6. VALIDATED 5·COMPLETED_WITH_ISSUES 5. Q-1·가치 블라인드 채점 대기) | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
+| 0C | **PASS · Go** (2026-12-08. 데이터 사전 등록, Mock 34/34, 실제 220회 OK·격리 220/220 PASS. Q-1 AI 교차 채점: 구조화 저하 Claude 0/10·Codex 1/10 → 동시 생성. 한국어 claim 추출 재현율·정밀도 1.0. 지시문 추종 0/6. 가치: 파이프라인 1.6·Claude 단일 1.5·Codex 단일 1.8, 우위 미확인) | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
 | 1 | NOT_RUN | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
 | 3 | NOT_RUN | 공통 Flutter·Ubuntu 기초, 실제 채팅·첨부·검증·재접속 |
@@ -121,5 +135,6 @@ Antigravity는 비활성이다.
 | 2026-12-08 16:45~17:00 KST | tools/phase0c/score.py·run.py(`rescore q2`), tests/phase0c/test_units.py, docs/poc/phase-0c.md, 새 docs/poc/phase0c-q2-2026-12-08.txt, docs/phase-status.md·decisions.md·poc/matrix.md, README.md | 대상 서버의 Claude Code 세션. 사용자 승인 Q-2·SEC-2 60회. 실제 Claude 30·Codex 30 병렬, 60/60 OK, 격리 60/60 PASS, 재시도 0. 추출 재현율·정밀도 1.0(양쪽), 유형 0.931·0.821, 정렬 1.0(홀수)·0.857(짝수), 지시문 추종 0/6. 나눠 추출한 claim의 수식어 손실 오판을 고치고 저장 출력 재채점(손실 3→0, 원 기록 보존). 단위·리허설 29/29 PASS. |
 | 2026-12-08 17:00~17:10 KST | tools/phase0c/cli.py(Provider별 사전 점검 폴더)·pipeline.py(서버 점검 11번), tests/phase0c/test_units.py·test_rehearsal.py, docs/poc/phase-0c.md, 새 docs/poc/phase0c-pipeline-pilot-2026-12-08.txt, docs/phase-status.md·decisions.md, README.md | 대상 서버의 Claude Code 세션. 사용자 지시로 Q-2 결과 커밋(`eb11751`)과 파이프라인 시범 7회. 첫 시도는 사전 점검 폴더 충돌로 모델 요청 전 종료(0회 사용). Mock 대체 함수를 실제처럼 바꿔 재현·수정 후 재실행: Q01 7/7 OK, 격리 7/7 PASS, 근거 판정 12개(출처 모두 관측), 검증 2회 실패로 COMPLETED_WITH_ISSUES. 서버 점검 11번 오탐 수정. 단위·리허설 30/30 PASS. |
 | 2026-12-08 17:10~18:05 KST | 새 docs/poc/phase0c-pipeline-main-2026-12-08.txt, docs/poc/phase-0c.md·phase-status.md·decisions.md, README.md | 대상 서버의 Claude Code 세션. 사용자 지시로 시범 커밋(`516805d`)과 파이프라인 9문항 63회 승인. 실제 53/53 OK, 격리 53/53 PASS, 재시도 0. Codex 주관 5문항 VALIDATED, Claude 주관 4문항 COMPLETED_WITH_ISSUES(검증자 Codex). 수정본 결론 지도 불일치 발견. 가치 채점지 10문항 생성(Git 제외, 키 비공개), 블라인드 한계 기록. |
+| 2026-12-08 18:10~18:55 KST | tools/phase0c/schemas.py·prompts.py·score.py·run.py·cli.py(채점 단계), tests/phase0c/(단위·리허설·가짜 CLI), 새 docs/poc/phase0c-judge-2026-12-08.txt, docs/poc/phase-0c.md(4·8단계 결과·종료 판정)·phase-status.md·decisions.md·matrix.md·risks.md, README.md | 대상 서버의 Claude Code 세션. 사용자 결정: 블라인드 채점을 AI 교차 채점으로 변경(60회 승인), 불일치는 키 공개 전 규칙으로 해소. 실행 전 Mock 34/34, 프롬프트·채점지 답변 일치 30/30 확인. 실제 Claude 30·Codex 30 병렬, 60/60 OK, 격리 60/60 PASS, 재시도 0. 일치 Q-1 16/20·가치 23/30. Q-1 구조화 저하 Claude 0·Codex 1 → 동시 생성(Codex 경계선). 가치 평균 파이프라인 1.6·Claude 1.5·Codex 1.8. 0C 종료 판정 Go. 종료 시 0C 34/34, 회귀 12/12·16/16 PASS. 실행 세션은 채점하지 않음. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.

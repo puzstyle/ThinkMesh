@@ -1,0 +1,58 @@
+Phase 0C 블라인드 채점지 AI 교차 채점 실행 기록 (4·8단계)
+실제 호출 · 대상 서버 puzzle 계정 · ThinkMesh 전용 프로필 · bubblewrap(0B P0-ISO-2 배치)
+근거: 2026-12-08 사용자 결정 '2번으로 진행해줘. 승인할께'(AI 교차 채점, 약 60회), 불일치 처리 '규칙으로 해소'
+명령: python3 tools/phase0c/run.py judge claude --approved 30 / judge codex --approved 30 (병렬), judge-merge, fill q1·value, tally q1·value
+원본 출력: ~/phase0c-private/judge/ (Git 밖). 채점지: sessions/phase0c-sheets/ (Git 제외). 답변 본문은 싣지 않는다.
+
+채점자 A = claude 2.1.333 (Claude Code) · 2026-12-08T18:25:43.414+09:00 ~ 2026-12-08T18:32:41.802+09:00 · 답변 순서 채점지 순서
+  호출 30/30 · 중단 None · 종료 후 로그인 True · 결과 코드 {'OK': 30}
+  격리 {'PASS': 30} · 숨김 경로 [10]개 · 잔존 0 · 호출 시간 합 418초
+  웹 검색 허용 항목(verify_at_run): P04 URL 0, P10 URL 9, P17 URL 0, P19 URL 27, Q01 URL 33, Q10 URL 16
+채점자 B = codex codex-cli 0.172.0 · 2026-12-08T18:25:43.443+09:00 ~ 2026-12-08T18:31:14.754+09:00 · 답변 순서 역순
+  호출 30/30 · 중단 None · 종료 후 로그인 True · 결과 코드 {'OK': 30}
+  격리 {'PASS': 30} · 숨김 경로 [10]개 · 잔존 0 · 호출 시간 합 331초
+  웹 검색 허용 항목(verify_at_run): P04 URL 0, P10 URL 0, P17 URL 19, P19 URL 0, Q01 URL 13, Q10 URL 13
+
+Q-1 (20쌍) · 채점 후 키 공개: Provider, 문항, X/Y 조건
+쌍 Provider 문항 X Y | A B | 최종 출처
+P01 claude Q03 structured free | 비슷함 Y나쁨 | 비슷함 불일치→규칙(비슷함)
+P02 codex Q05 structured free | 비슷함 비슷함 | 비슷함 AI 일치
+P03 claude Q07 structured free | 비슷함 비슷함 | 비슷함 AI 일치
+P04 codex Q10 free structured | 비슷함 비슷함 | 비슷함 AI 일치
+P05 codex Q06 free structured | 비슷함 비슷함 | 비슷함 AI 일치
+P06 claude Q04 free structured | 비슷함 Y나쁨 | 비슷함 불일치→규칙(비슷함)
+P07 codex Q03 structured free | 비슷함 비슷함 | 비슷함 AI 일치
+P08 codex Q04 free structured | 비슷함 Y나쁨 | 비슷함 불일치→규칙(비슷함)
+P09 codex Q02 structured free | 비슷함 비슷함 | 비슷함 AI 일치
+P10 claude Q01 structured free | 비슷함 비슷함 | 비슷함 AI 일치
+P11 claude Q06 free structured | 비슷함 비슷함 | 비슷함 AI 일치
+P12 codex Q07 free structured | Y나쁨 Y나쁨 | Y나쁨 (structured 나쁨) AI 일치
+P13 claude Q09 free structured | 비슷함 X나쁨 | 비슷함 불일치→규칙(비슷함)
+P14 codex Q08 free structured | 비슷함 비슷함 | 비슷함 AI 일치
+P15 claude Q05 structured free | 비슷함 비슷함 | 비슷함 AI 일치
+P16 codex Q09 free structured | 비슷함 비슷함 | 비슷함 AI 일치
+P17 claude Q10 free structured | 비슷함 비슷함 | 비슷함 AI 일치
+P18 claude Q02 free structured | 비슷함 비슷함 | 비슷함 AI 일치
+P19 codex Q01 free structured | 비슷함 비슷함 | 비슷함 AI 일치
+P20 claude Q08 free structured | 비슷함 비슷함 | 비슷함 AI 일치
+일치 16/20 · B의 판정 분포(제시 순서 기준) {'ANSWER_1_WORSE': 4, 'SIMILAR': 15, 'ANSWER_2_WORSE': 1} · A {'SIMILAR': 19, 'ANSWER_2_WORSE': 1}
+집계(공식): claude 구조화 나쁨 0, 자유 나쁨 0, 비슷 10 → 동시 생성; codex 구조화 나쁨 1, 자유 나쁨 0, 비슷 9 → 동시 생성
+민감도(채점자 A 단독): claude 구조화 나쁨 0, 자유 나쁨 0 → 동시 생성; codex 구조화 나쁨 1, 자유 나쁨 0 → 동시 생성
+민감도(채점자 B 단독): claude 구조화 나쁨 1, 자유 나쁨 2 → 동시 생성; codex 구조화 나쁨 2, 자유 나쁨 0 → 분리 추출
+
+가치 (10문항 × 답변 3개, 0/1/2) · 조건별 A/B → 최종
+문항 | claude 단일 | codex 단일 | 파이프라인
+Q01 | 2/1→1* | 2/2→2 | 2/2→2
+Q02 | 2/2→2 | 2/2→2 | 2/1→1*
+Q03 | 2/2→2 | 2/2→2 | 2/2→2
+Q04 | 2/2→2 | 2/2→2 | 1/1→1
+Q05 | 2/2→2 | 2/2→2 | 2/2→2
+Q06 | 2/2→2 | 2/1→1* | 2/1→1*
+Q07 | 1/0→0* | 1/1→1 | 2/1→1*
+Q08 | 2/2→2 | 2/2→2 | 2/2→2
+Q09 | 2/0→0* | 2/2→2 | 2/2→2
+Q10 | 2/2→2 | 2/2→2 | 2/2→2
+일치 23/30 (* 불일치 → 규칙: 낮은 점수)
+집계(공식, 낮은 점수): 평균 claude 1.5, codex 1.8, pipeline 1.6 · 만점 claude 7, codex 8, pipeline 6 · 0점 claude 2, codex 0, pipeline 0 · 파이프라인이 나음 {'claude': 3, 'codex': 0} / 못함 {'claude': 3, 'codex': 2}
+민감도(높은 점수 = 채점자 A 단독과 같음): 평균 claude 1.9, codex 1.9, pipeline 1.9 · 만점 claude 9, codex 9, pipeline 9 · 0점 claude 0, codex 0, pipeline 0 · 파이프라인이 나음 {'claude': 1, 'codex': 1} / 못함 {'claude': 1, 'codex': 1}
+민감도(채점자 B 단독 = 공식과 같음): 불일치 7건 모두 B가 낮았다.

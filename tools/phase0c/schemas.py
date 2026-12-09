@@ -53,8 +53,23 @@ VALIDATE = obj(
         reason=STR, quote=STR)),
     new_fact_claims=arr(obj(text=STR, importance={"type": "string", "enum": ["high", "medium", "low"]})))
 
+# Blind-sheet judges (AI cross grading, user decision 2026-12-08). Numbers travel as string enums: string
+# enums are the form both CLIs have already accepted in this study.
+CHECKED = arr(obj(url=STR, finding=STR))
+JUDGE_SIDE = obj(missing_required=arr(STR), critical_errors=arr(STR))
+JUDGE_Q1 = obj(
+    answer_1=JUDGE_SIDE, answer_2=JUDGE_SIDE,
+    verdict={"type": "string", "enum": ["ANSWER_1_WORSE", "ANSWER_2_WORSE", "SIMILAR"]},
+    reason=STR, checked=CHECKED)
+JUDGE_VALUE = obj(
+    scores=arr(obj(
+        answer={"type": "string", "enum": ["1", "2", "3"]},
+        score={"type": "string", "enum": ["0", "1", "2"]},
+        missing_required=arr(STR), critical_errors=arr(STR), reason=STR)),
+    checked=CHECKED)
+
 ALL = {"answer": ANSWER, "extract": EXTRACT, "align": ALIGN, "evidence": EVIDENCE,
-       "synth": SYNTH, "revise": REVISE, "validate": VALIDATE}
+       "synth": SYNTH, "revise": REVISE, "validate": VALIDATE, "judge_q1": JUDGE_Q1, "judge_value": JUDGE_VALUE}
 
 
 def valid(schema, payload):
