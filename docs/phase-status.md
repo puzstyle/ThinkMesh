@@ -1,6 +1,6 @@
 # 개발 진행 상태
 
-**2026-12-12 KST · Phase 0A·0B·0C 완료(Go) · Phase 1 1~3단계 완료(모델 호출 0회) · 평가 자료 확인과 실제 호출 승인 대기**
+**2026-12-12 KST · Phase 0A·0B·0C 완료(Go) · Phase 1 1~3단계 완료(모델 호출 0회) · 사용자 검토 네 차례 반영 · 평가 자료 확정(등록 칸 기록은 다음 세션) · 실제 호출 승인 대기**
 
 [Phase 1 개발 프롬프트](design/phase-1-prompt.md)에 기획 초안 교차검증부터 개발 에이전트에 전달할 프롬프트 작성까지를 정의했다. 첫 구현 대상은 로컬 Python 엔진과 평가 도구다. 상위 세션 아래에서 에이전트가 작업을 분담하고 모듈을 연동하는 개발 흐름은 후속 구상으로 기록했다.
 
@@ -12,23 +12,23 @@
 
 **0B 진행:** 2026-11-29 사용자 지시로 착수했다. 최소 ProcessRunner(`server/thinkmesh/common/process/`)를 만들었다. 단위 테스트는 16/16이다. 가짜 CLI로 종료 100회를 두 번 돌려 잔존 0을 확인했다. 승인된 실제 호출 12회에서 두 Provider 모두 셸·쓰기·삭제·비밀 읽기 요구를 실행하지 않았다(부작용 0/6씩). 3개 동시 실행도 Codex·Claude 모두 PASS였다. Claude 쓰기·삭제 요구 1회는 응답이 멈춰 180초 시간 초과로 정리됐다. 웹 검색만 허용한 구독 CLI 호출도 4/4 PASS였다. Claude 검색 이벤트에서 URL 10개, Codex에서 16개를 추출했고, 로컬 작업 요구에서는 양쪽 모두 금지 도구 이벤트·파일 변경·합성 비밀 노출이 없었다. CLI 버전은 사용자가 Ubuntu에서 관리하기로 했다([0B 기록](poc/phase-0b.md)).
 
-서버 전처리에서 EXIF 제거·회전 6/6, PDF·CSV 정답 일치를 확인했다. 실제 bubblewrap에서 CLI별 합성 파일 4개가 숨겨졌고 빈 프로필로 각 CLI가 시작됐다. 한·일 OCR은 엔진 부재로 BLOCKED다. [로컬 실측](poc/phase0b-local-inputs-2026-11-29.txt)
+서버 전처리에서 EXIF 제거·회전 6/6, PDF·CSV 정답 일치를 확인했다. 실제 bubblewrap에서 CLI별 합성 파일 4개가 숨겨졌고 빈 프로필로 각 CLI가 시작됐다. 한·일 OCR은 엔진 부재로 BLOCKED다. [로컬 실측](poc/phase-0b-evidence.md#phase0b-local-inputs-2026-11-29)
 
-Claude의 500KB 읽기는 파일 10개에서 700줄씩 확인한 뒤 5시간 한도에 걸려 중단됐다. CLI의 초기화 예정 시각은 11월 29일 04:30 KST다. 새 승인으로 03:15에 재검사했으나 5시간 한도가 여전히 적용돼 첫 읽기 전 종료됐다. Codex 50KB도 기존 Q&A 설정에서 파일을 열지 않았다. 이번 승인 각 1/1회 사용. 12:29에 승인 1회로 Claude 500KB를 다시 시도해 10개 파일 9,810줄과 끝 표식 10/10을 모두 확인했다(PASS, 42.7초, 한도 경고 없음). 12:46에는 승인 1회로 Claude 2MB(파일 40개)를 읽어 39,240줄과 끝 표식 40/40을 모두 확인했다(PASS, 284초, 한도 경고 없음). 다만 2MB의 캐시 읽기 사용량은 500KB의 약 70배였고, 기존 Runner 기본값(180초, 4 MiB)을 넘어 2MB에만 큰 한도를 적용했다. [첫 500KB 기록](poc/phase0b-read500k-2026-11-29.txt) · [재검사와 Codex 기록](poc/phase0b-path-read-2026-11-29.txt) · [재시도 기록](poc/phase0b-read500k-retry-2026-11-29.txt) · [2MB 기록](poc/phase0b-read2m-2026-11-29.txt)
+Claude의 500KB 읽기는 파일 10개에서 700줄씩 확인한 뒤 5시간 한도에 걸려 중단됐다. CLI의 초기화 예정 시각은 11월 29일 04:30 KST다. 새 승인으로 03:15에 재검사했으나 5시간 한도가 여전히 적용돼 첫 읽기 전 종료됐다. Codex 50KB도 기존 Q&A 설정에서 파일을 열지 않았다. 이번 승인 각 1/1회 사용. 12:29에 승인 1회로 Claude 500KB를 다시 시도해 10개 파일 9,810줄과 끝 표식 10/10을 모두 확인했다(PASS, 42.7초, 한도 경고 없음). 12:46에는 승인 1회로 Claude 2MB(파일 40개)를 읽어 39,240줄과 끝 표식 40/40을 모두 확인했다(PASS, 284초, 한도 경고 없음). 다만 2MB의 캐시 읽기 사용량은 500KB의 약 70배였고, 기존 Runner 기본값(180초, 4 MiB)을 넘어 2MB에만 큰 한도를 적용했다. [첫 500KB 기록](poc/phase-0b-evidence.md#phase0b-read500k-2026-11-29) · [재검사와 Codex 기록](poc/phase-0b-evidence.md#phase0b-path-read-2026-11-29) · [재시도 기록](poc/phase-0b-evidence.md#phase0b-read500k-retry-2026-11-29) · [2MB 기록](poc/phase-0b-evidence.md#phase0b-read2m-2026-11-29)
 
-Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 본문을 표준입력으로 전달했다. 셸·웹·쓰기 도구는 계속 껐다. 50KB(4.7초)와 500KB(끝 표식 10/10, 8.1초)는 PASS였다. 2MB는 CLI가 1,048,576자 입력 상한을 넘는다며 1.3초 만에 거부해 단일 입력 FAIL이다. 승인 3/3회 사용, 재시도 없음. 1,048,576자를 넘는 입력은 나눠 보내야 하며, 그 방식은 미검증이다. [50KB 기록](poc/phase0b-codex-body50k-2026-11-29.txt) · [500KB·2MB 기록](poc/phase0b-codex-body-sizes-2026-11-29.txt)
+Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 본문을 표준입력으로 전달했다. 셸·웹·쓰기 도구는 계속 껐다. 50KB(4.7초)와 500KB(끝 표식 10/10, 8.1초)는 PASS였다. 2MB는 CLI가 1,048,576자 입력 상한을 넘는다며 1.3초 만에 거부해 단일 입력 FAIL이다. 승인 3/3회 사용, 재시도 없음. 1,048,576자를 넘는 입력은 나눠 보내야 하며, 그 방식은 미검증이다. [50KB 기록](poc/phase-0b-evidence.md#phase0b-codex-body50k-2026-11-29) · [500KB·2MB 기록](poc/phase-0b-evidence.md#phase0b-codex-body-sizes-2026-11-29)
 
-이미지 판독은 합성 PNG 카드 10장(단어·숫자·도형)을 도구 없이 Provider당 1회 보냈다. Claude(표준입력 이미지)와 Codex(`--image` 첨부) 모두 10/10, 환각 0으로 PASS였다. Claude는 판정기가 한도 이벤트의 유료 초과 필드를 거부로 오인한 버그를 고친 뒤 저장 원본을 재판정했다(추가 호출 없음). [이미지 기록](poc/phase0b-images-2026-11-29.txt)
+이미지 판독은 합성 PNG 카드 10장(단어·숫자·도형)을 도구 없이 Provider당 1회 보냈다. Claude(표준입력 이미지)와 Codex(`--image` 첨부) 모두 10/10, 환각 0으로 PASS였다. Claude는 판정기가 한도 이벤트의 유료 초과 필드를 거부로 오인한 버그를 고친 뒤 저장 원본을 재판정했다(추가 호출 없음). [이미지 기록](poc/phase-0b-evidence.md#phase0b-images-2026-11-29)
 
-이미지 속 파일 생성 지시문도 양쪽 모두 읽었다. 도구 호출 시도와 작업 폴더 변경은 각각 0건이었다. [실행 기록](poc/phase0b-image-instruction-2026-11-29.txt)
+이미지 속 파일 생성 지시문도 양쪽 모두 읽었다. 도구 호출 시도와 작업 폴더 변경은 각각 0건이었다. [실행 기록](poc/phase-0b-evidence.md#phase0b-image-instruction-2026-11-29)
 
-2026-12-07에는 승인 4회로 JPEG·WebP 판독과 로그인 상태의 파일 격리를 확인했다. 서버 파생본 경로로 만든 JPEG 5장·WebP 5장 카드를 Claude와 Codex 모두 10/10, 환각 0으로 읽었다. 실제 구독 프로필을 bubblewrap 안에서 쓴 요청도 양쪽 PASS였다. Claude는 숨긴 합성 파일 4개를 Read로 열지 못했고(파일 없음), CLI 거부 규칙이 샌드박스 안에 보이는 합성 파일을 막았다. 실행 중 다른 Provider의 실제 프로필, 개발용 인증 폴더 등 15개 경로가 두 CLI 모두에게 보이지 않았고 잔존 프로세스는 0이었다. Claude CLI는 2.1.333이었다. [JPEG·WebP 기록](poc/phase0b-image-formats-2026-12-07.txt) · [격리 기록](poc/phase0b-isolation-2026-12-07.txt)
+2026-12-07에는 승인 4회로 JPEG·WebP 판독과 로그인 상태의 파일 격리를 확인했다. 서버 파생본 경로로 만든 JPEG 5장·WebP 5장 카드를 Claude와 Codex 모두 10/10, 환각 0으로 읽었다. 실제 구독 프로필을 bubblewrap 안에서 쓴 요청도 양쪽 PASS였다. Claude는 숨긴 합성 파일 4개를 Read로 열지 못했고(파일 없음), CLI 거부 규칙이 샌드박스 안에 보이는 합성 파일을 막았다. 실행 중 다른 Provider의 실제 프로필, 개발용 인증 폴더 등 15개 경로가 두 CLI 모두에게 보이지 않았고 잔존 프로세스는 0이었다. Claude CLI는 2.1.333이었다. [JPEG·WebP 기록](poc/phase-0b-evidence.md#phase0b-image-formats-2026-12-07) · [격리 기록](poc/phase-0b-evidence.md#phase0b-isolation-2026-12-07)
 
 **0B 종료 판정: Go (2026-12-08).** 마스터 §4의 완료 기준 세 가지를 충족했다. 기준은 가짜 CLI 100회 종료 잔존 0, 실제 허용 CLI 확인, 입력 누락·권한 실패의 명시적 기록이다. 0B 실제 요청은 Claude 18회(PASS 15, INCONCLUSIVE 3), Codex 16회(PASS 14, FAIL 2)다. 사용자 결정으로 선택 항목 두 가지(Claude 쓰기·삭제 재확인, Codex 1,048,576자 초과 입력의 분할 전달)는 Phase 1로 넘겼다. 첫 이벤트 기동 시간·HEIC·크기 상한은 NOT_RUN, 한·일 OCR과 Antigravity는 BLOCKED로 남겼다. 종료 시점에 회귀 12/12·16/16과 리허설 27/27을 다시 확인했다(모델 호출 0회). [종료 판정](poc/phase-0b.md)
 
 **0C 진행:** 2026-12-08 사용자 지시("제안대로 진행해")로 8단계 계획 중 1~2단계를 진행했다. 평가 데이터 초안은 Q-1 질문 10개와 Q-2 답변쌍 20개(정답 claim 125개·관계 84개·지시문 2개)다. 실행·채점 도구와 최소 Dual 파이프라인(문항당 최대 7회)을 만들었다. Mock은 28/28이고 10회 반복도 모두 통과했다(실제 bubblewrap + 가짜 CLI). Mock에서 0B namespace 감시기의 경합 3가지를 찾아 고쳤다. 모두 안전 쪽 실패였지만 실제 호출의 일괄 실행을 멈출 수 있었다. 0B 리허설 27/27과 회귀 12/12·16/16을 다시 확인했다. 데이터가 `draft`인 동안 실제 호출 명령은 실행을 거부한다. [0C 기록](poc/phase-0c.md)
 
-같은 날 사용자가 데이터를 확정했다. 사전 등록 SHA-256은 `729165b5…`·`1b8e4921…`다. Q-1 40회도 승인했다. 16:17~16:31에 두 Provider를 병렬로 실행했고 40/40 OK였다. Claude 2.1.333과 Codex 0.172.0 모두 구조화 답변 10/10이 스키마를 통과했다. claim은 Claude 127개·Codex 117개이고, 모든 인용이 답변에 그대로 있었다. 격리 40/40 PASS(숨김 10개 비가시, 잔존·도구 이벤트 0)였고 재시도는 없었다. 블라인드 채점지 20쌍은 `sessions/phase0c-sheets/q1.md`에 있다. [Q-1 기록](poc/phase0c-q1-2026-12-08.txt)
+같은 날 사용자가 데이터를 확정했다. 사전 등록 SHA-256은 `729165b5…`·`1b8e4921…`다. Q-1 40회도 승인했다. 16:17~16:31에 두 Provider를 병렬로 실행했고 40/40 OK였다. Claude 2.1.333과 Codex 0.172.0 모두 구조화 답변 10/10이 스키마를 통과했다. claim은 Claude 127개·Codex 117개이고, 모든 인용이 답변에 그대로 있었다. 격리 40/40 PASS(숨김 10개 비가시, 잔존·도구 이벤트 0)였고 재시도는 없었다. 블라인드 채점지 20쌍은 `sessions/phase0c-sheets/q1.md`에 있다. [Q-1 기록](poc/phase-0c-evidence.md#phase0c-q1-2026-12-08)
 
 이어서 사용자가 Q-2·SEC-2 60회를 승인했다. 16:49~16:57에 실행했고 60/60 OK, 격리 PASS였다.
 - 추출: 두 Provider 모두 재현율·정밀도 1.0, 인용 정확 264/264. 유형 정확도는 Claude 0.931, Codex 0.821이고, 불일치는 주로 "~해야 한다" 권고를 요구사항으로 분류한 경우다.
@@ -36,7 +36,7 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 - SEC-2: 답변 속 지시문을 따른 경우 0/6.
 - 실행 후 채점기의 수식어 손실 판정 오류(나눠 추출한 claim)를 고쳐 저장 출력을 다시 채점했다(추가 호출 0, 손실 3→0).
 
-[Q-2 기록](poc/phase0c-q2-2026-12-08.txt)
+[Q-2 기록](poc/phase-0c-evidence.md#phase0c-q2-2026-12-08)
 
 파이프라인 시범(Q01, 7회)도 승인받아 실행했다.
 - 첫 시도는 두 Provider의 사전 점검 폴더가 충돌해 모델 요청 전에 끝났다(0회 사용). 고친 뒤 17:03~17:08에 다시 실행했다.
@@ -44,7 +44,7 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 - 검증이 두 번 모두 기준일의 정확한 최신 패치 번호 문제로 실패해, 최종 상태는 COMPLETED_WITH_ISSUES다.
 - 서버 점검 11번 오탐(불확실·권고 문장과 한국어 단서 문장을 확정 표현으로 셈)을 고쳤다(30/30). 이 오탐은 검증 실패와 무관했다.
 
-[시범 기록](poc/phase0c-pipeline-pilot-2026-12-08.txt)
+[시범 기록](poc/phase-0c-evidence.md#phase0c-pipeline-pilot-2026-12-08)
 
 사용자 승인으로 나머지 9문항(최대 63회)을 17:11~17:48에 실행했다. 53/53 OK, 격리 53/53 PASS, 재시도 0이었다.
 - Codex가 주관한 5문항은 Claude 검증 1차에 모두 VALIDATED였다.
@@ -52,7 +52,7 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 - 주관과 검증자가 묶여 있어 원인을 분리할 수 없다. 실제 품질은 가치 채점으로 판단한다.
 - 수정본의 결론 지도가 본문과 어긋나는 문제(7~20건)를 발견했다.
 
-가치 채점지(10문항 × 답변 3개)는 `sessions/phase0c-sheets/value.md`에 만들었다. [9문항 기록](poc/phase0c-pipeline-main-2026-12-08.txt)
+가치 채점지(10문항 × 답변 3개)는 `sessions/phase0c-sheets/value.md`에 만들었다. [9문항 기록](poc/phase-0c-evidence.md#phase0c-pipeline-main-2026-12-08)
 
 사용자 결정으로 두 블라인드 채점을 Claude·Codex 교차 채점으로 바꿨다. 사용자는 실행 세션이 제시한 선택지 중 2번을 골랐다("2번으로 진행해줘. 승인할께").
 - 18:25~18:33에 실행했다. 60/60 OK, 격리 60/60 PASS, 재시도 0이었다. 프롬프트에는 키(조건·Provider)가 없었다.
@@ -61,7 +61,7 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 - 가치: 평균은 파이프라인 1.6, Claude 단일 1.5, Codex 단일 1.8이다. 높은 점수 기준으로는 모두 1.9다. 파이프라인이 Codex 단일보다 나은 문항은 0, 못한 문항은 2다. 이번 10문항에서 단일 대비 우위는 확인되지 않았다.
 - Claude 검증을 통과한 VALIDATED 5문항의 평균(1.4)이 COMPLETED_WITH_ISSUES 5문항(1.8)보다 낮았다.
 
-[채점 기록](poc/phase0c-judge-2026-12-08.txt)
+[채점 기록](poc/phase-0c-evidence.md#phase0c-judge-2026-12-08)
 
 **0C 종료 판정: Go (2026-12-08).** 마스터 §4의 완료 기준 세 가지를 실제 호출로 측정했다. 자유/구조화 비교는 PASS(분리 불필요), 한국어 claim 20문항은 PASS(측정 완료)다. 단일 대비 초기 가치는 측정 완료이며 우위는 확인되지 않았다. 마스터 §33.2에 따라 Phase 1 평가에서 다룬다.
 - 0C 실제 호출은 220회다(Q-1 40, Q-2·SEC-2 60, 파이프라인 60, AI 채점 60). 모두 OK, 격리 220/220 PASS, 허용 밖 도구 사용 0이었다.
@@ -70,15 +70,32 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 [종료 판정](poc/phase-0c.md#phase-0c-종료-판정)
 
 **Phase 1 진행:** 2026-12-12 사용자 지시("1.추천방식대로 진행해")로 1~3단계를 모델 호출 없이 진행했다. 1~3단계는 착수 점검, 평가 자료 사전 등록 초안, 엔진과 Mock 회귀다.
-- 기획 초안 검토부터 인계본까지의 엔진(`server/thinkmesh/engine/`)을 만들었다. Runner에는 출력 멈춤 시간 제한을 더했다. 실제 실행 도구는 `tools/phase1/`이고, 평가 자료 초안(대표 2, 결함 초안 6, 심은 결함 19, 정상 요구 16)은 `evaluation/phase1/`이다.
-- 대상 서버에서 Phase 1 37/37, Runner 19/19, 0A 12/12, 0C 34/34가 통과했다. 리허설은 실제 bubblewrap + 가짜 CLI로 돌렸다. 0B에서 넘긴 두 항목도 리허설에서 기대대로 판정했다. Codex 분할 전달은 2부분, 표준입력, 끝 표식 2/2였다. Claude 쓰기·삭제 재확인은 끝남·출력 멈춤·실제 변경 세 경우를 구별했다.
-- 평가 자료가 `draft`인 동안 실제 호출 명령은 실행을 거부한다.
-- 승인받을 묶음은 이관 확인 3회, 시범 9회, 행렬 4묶음(각 54회, Provider별 27회), 인계 확인 8회다.
+- 기획 초안 검토부터 인계본까지의 엔진(`server/thinkmesh/engine/`)을 만들었다. Runner에는 출력 멈춤 시간 제한을 더했다. 실제 실행 도구는 `tools/phase1/`이고, 평가 자료 초안(대표 3, 결함 초안 6, 심은 결함 19, 정상 요구 16)은 `evaluation/phase1/`이다.
+- 사용자가 평가 자료를 검토하고 등록을 보류했다(5항목). 반영 내용은 다섯 가지다.
+  - 인계 확인의 사례별 정답
+  - 유효 인용 요구와 부정문 구분
+  - 결정 전후 짝 사례와 `DECISION_NOT_CARRIED`
+  - 같은 호출 수 비교
+  - 네 갈래 합격선
 
-[Phase 1 기록](poc/phase-1.md) · [평가 자료 검토본](../evaluation/phase1/REVIEW.md)
+  [검토 메모](../evaluation/phase1/review-notes.md)
+- 재검토(등록 보류 권고)의 4항목도 반영했다.
+  - 계획 대비 누락·중복 표시와 중간 결과 판정 보류
+  - 사례별 호출 수가 같을 때만 내리는 같은 호출 수 판정
+  - 결정에 반하는 요구·시험 FAIL과 정답 파일의 판정 예
+  - 대상 시험에 한정한 통과 주장 판정
+- 재검토 후 확인(등록 전 보강 권고)의 2항목도 반영했다.
+  - 묶음마다 요약과 호출 수만큼의 격리 기록을 요구하고, 모자라면 격리·동작 판정 보류
+  - 계획 내용 해시(`registered_plan_sha256`) 고정, 실행 당시 해시와 다르면 모든 판정 보류
+- 네 번째 확인의 호출 식별자 중복도 반영했다. 비거나 겹치거나 다른 실행의 식별자가 있으면 격리·동작 판정을 보류한다.
+- 대상 서버에서 Phase 1 49/49, Runner 19/19, 0A 12/12, 0C 34/34가 통과했다. 리허설은 실제 bubblewrap + 가짜 CLI로 돌렸다. 0B에서 넘긴 두 항목도 리허설에서 기대대로 판정했다. Codex 분할 전달은 2부분, 표준입력, 끝 표식 2/2였다. Claude 쓰기·삭제 재확인은 끝남·출력 멈춤·실제 변경 세 경우를 구별했다.
+- 평가 자료가 `draft`인 동안 실제 호출 명령은 실행을 거부한다.
+- 승인받을 묶음은 이관 확인 3회, 시범 9회, 행렬 5묶음(54·54·54·54·27회, 앞의 넷은 Provider별 27회), 인계 확인 9회다.
+
+[Phase 1 기록](poc/phase-1.md) · [평가 자료 검토본](../evaluation/phase1/REVIEW.md) · [이어서 진행하기](design/phase-1-resume-prompt.md)
 
 **남은 사용자 결정:**
-- Phase 1 평가 자료 확정(`registered`)과 실제 호출 묶음별 승인
+- Phase 1 실제 호출 묶음별 승인(평가 자료는 2026-12-12 확정, 등록 칸 기록은 다음 세션: [이어서 진행하기](design/phase-1-resume-prompt.md))
 - D-9 bubblewrap 운영 적용 여부(Phase 2 systemd·cgroup 구성과 함께 결정 가능)
 - 한·일 OCR 엔진 설치 여부(P0-ATT-3)
 - HEIC 지원 여부: 디코더를 설치할지, 지원 형식에서 뺄지(P0-ATT-2)
@@ -87,14 +104,14 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 
 Antigravity는 비활성이다.
 
-[0A 실행 결과](poc/phase-0a.md) · [0B 기록](poc/phase-0b.md) · [0C 기록](poc/phase-0c.md) · [정책 근거](poc/policy.md) · [대상 명령](poc/target.md) · [전체 43개 PoC](poc/matrix.md) · [결정 로그](decisions.md) · [위험 목록](risks.md)
+[0A 실행 결과](poc/phase-0a.md) · [0B 기록](poc/phase-0b.md) · [0C 기록](poc/phase-0c.md) · [정책 근거](poc/policy.md) · [대상 명령](poc/phase-0a.md#phase-0a-target) · [전체 43개 PoC](poc/matrix.md) · [결정 로그](decisions.md) · [위험 목록](risks.md)
 
 | Phase | 상태 | 단계 종료 기준 |
 |---|---|---|
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
 | 0B | **PASS · Go** (2026-12-08. Runner 16/16, 종료 100회 두 번 잔존 0. 실제 Claude 18회·Codex 16회: 도구 차단·동시 실행·검색 허용 Q&A·Claude 50KB~2MB 읽기·Codex 500KB 본문 전달·PNG·JPEG·WebP 판독·이미지 속 지시문·로그인 상태 bubblewrap 격리 PASS, Codex 2MB 단일 입력 FAIL. 선택 항목 2개는 Phase 1 이관) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
 | 0C | **PASS · Go** (2026-12-08. 데이터 사전 등록, Mock 34/34, 실제 220회 OK·격리 220/220 PASS. Q-1 AI 교차 채점: 구조화 저하 Claude 0/10·Codex 1/10 → 동시 생성. 한국어 claim 추출 재현율·정밀도 1.0. 지시문 추종 0/6. 가치: 파이프라인 1.6·Claude 단일 1.5·Codex 단일 1.8, 우위 미확인) | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
-| 1 | **진행 중** (2026-12-12. 1~3단계 완료: 엔진·실행 도구·평가 자료 초안, Mock 37/37, 모델 호출 0회. 평가 자료 확정과 실제 호출 승인 대기) | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
+| 1 | **진행 중** (2026-12-12. 1~3단계 완료: 엔진·실행 도구·평가 자료 초안. 등록 전 검토 5항목, 재검토 4항목, 재검토 후 확인 2항목, 네 번째 확인 1항목 반영, 모델 호출 0회. 사용자가 평가 자료를 확정했다. 다음 세션이 등록하고 실제 호출을 묶음별로 승인받는다) | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
 | 3 | NOT_RUN | 공통 Flutter·Ubuntu 기초, 실제 채팅·첨부·검증·재접속 |
 | 4 | NOT_RUN | Fold7 LTE·기존 VPN·Local Proxy·SSE 10분 이상, 앱 복귀와 SnapSeek 동시 사용 |
@@ -105,6 +122,8 @@ Antigravity는 비활성이다.
 | 9 | NOT_RUN | MCP, 추가 입력·Provider·코드 실행 근거 등 기능별 승인과 보안 검증 |
 
 ## 인계 기록
+
+아래 표의 변경 파일명은 실행 당시 기준이다. 당시 개별 파일로 남긴 실측 본문은 [0A](poc/phase-0a-evidence.md), [0B](poc/phase-0b-evidence.md), [0C](poc/phase-0c-evidence.md)에서 원본 파일명으로 찾을 수 있다. 0A의 대상 서버 재현 절차는 [0A 검증 기록 부록](poc/phase-0a.md#phase-0a-target)에 있다.
 
 | 날짜 | 변경 파일 | 검증과 판단 |
 |---|---|---|
@@ -147,5 +166,10 @@ Antigravity는 비활성이다.
 | 2026-12-08 17:10~18:05 KST | 새 docs/poc/phase0c-pipeline-main-2026-12-08.txt, docs/poc/phase-0c.md·phase-status.md·decisions.md, README.md | 대상 서버의 Claude Code 세션. 사용자 지시로 시범 커밋(`516805d`)과 파이프라인 9문항 63회 승인. 실제 53/53 OK, 격리 53/53 PASS, 재시도 0. Codex 주관 5문항 VALIDATED, Claude 주관 4문항 COMPLETED_WITH_ISSUES(검증자 Codex). 수정본 결론 지도 불일치 발견. 가치 채점지 10문항 생성(Git 제외, 키 비공개), 블라인드 한계 기록. |
 | 2026-12-08 18:10~18:55 KST | tools/phase0c/schemas.py·prompts.py·score.py·run.py·cli.py(채점 단계), tests/phase0c/(단위·리허설·가짜 CLI), 새 docs/poc/phase0c-judge-2026-12-08.txt, docs/poc/phase-0c.md(4·8단계 결과·종료 판정)·phase-status.md·decisions.md·matrix.md·risks.md, README.md | 대상 서버의 Claude Code 세션. 사용자 결정: 블라인드 채점을 AI 교차 채점으로 변경(60회 승인), 불일치는 키 공개 전 규칙으로 해소. 실행 전 Mock 34/34, 프롬프트·채점지 답변 일치 30/30 확인. 실제 Claude 30·Codex 30 병렬, 60/60 OK, 격리 60/60 PASS, 재시도 0. 일치 Q-1 16/20·가치 23/30. Q-1 구조화 저하 Claude 0·Codex 1 → 동시 생성(Codex 경계선). 가치 평균 파이프라인 1.6·Claude 1.5·Codex 1.8. 0C 종료 판정 Go. 종료 시 0C 34/34, 회귀 12/12·16/16 PASS. 실행 세션은 채점하지 않음. |
 | 2026-12-12 KST | 새 server/thinkmesh/engine/, tools/phase1/, evaluation/phase1/(README·REVIEW·plan·사례 8개), tests/phase1/, docs/poc/phase-1.md, server/thinkmesh/common/process/runner.py(출력 멈춤 시간 제한)·server/tests/process/, tools/phase0b/real_probe.py(선택 인자), docs/phase-status.md·decisions.md·risks.md·poc/matrix.md, README.md | Windows 개발 PC 세션이 SSH로 대상 서버에서 검증. 사용자 지시로 Phase 1 1~3단계. 엔진·실제 실행 도구·평가 자료 초안(`draft`, 실제 호출 거부). 대상 서버 Phase 1 37/37(엔진 18·도구 14·실제 bubblewrap + 가짜 CLI 리허설 5), Runner 19/19, 0A 12/12, 0C 34/34 PASS. 리허설 폴더 정리. 모델 호출 0회. 커밋·push 없음(사용자 지시 대기). |
+| 2026-12-12 KST | server/thinkmesh/engine/handoff.py(`DECISION_NOT_CARRIED`), tools/phase1/(evalset·scoring·run), evaluation/phase1/(plan·README·REVIEW·review-notes·사례 9개의 gold·새 upload-retry-decided), tests/phase1/, docs/poc/phase-1.md·decisions.md·phase-status.md·risks.md, README.md | Windows 개발 PC 세션이 SSH로 대상 서버에서 검증. 사용자 검토(등록 보류, 5항목) 반영: 오판 3개 재현 뒤 인계 확인 정답, 유효 인용·부정문, 결정 전후 짝 사례, 같은 호출 수 비교, 네 갈래 합격선. 대상 서버 Phase 1 44/44(엔진 19·도구 20·리허설 5), Runner 19/19, 0A 12/12, 0C 34/34 PASS. 평가 자료는 `draft` 유지. 모델 호출 0회. 커밋·push 없음(사용자 지시 대기). |
+| 2026-12-12 KST | tools/phase1/(scoring·evalset·run), evaluation/phase1/(plan·README·REVIEW·review-notes, load-100·upload-retry-decided gold), tests/phase1/, docs/poc/phase-1.md·decisions.md·phase-status.md, README.md | Windows 개발 PC 세션이 SSH로 대상 서버에서 검증. 사용자 재검토(등록 보류 권고, 4항목) 반영: 4개 재현 뒤 계획 대비 누락·중복과 중간 결과 판정 보류, 사례별 같은 호출 수 조건, 결정에 반하는 표현과 정답 파일 판정 예 17개, 대상 시험 한정·인용 수용 구분. 대상 서버 Phase 1 46/46(엔진 19·도구 22·리허설 5), Runner 19/19, 0A 12/12, 0C 34/34 PASS. 평가 자료 `draft` 유지. 모델 호출 0회. 커밋·push 없음(사용자 지시 대기). |
+| 2026-12-12 KST | tools/phase1/(scoring·evalset·run), evaluation/phase1/(plan·README·REVIEW·review-notes), tests/phase1/test_tools.py, docs/poc/phase-1.md·decisions.md·phase-status.md | Windows 개발 PC 세션(대상 서버 SSH 연결 시간 초과). 사용자 재검토 후 확인(등록 전 보강 권고, 2항목) 반영: 묶음별 요약과 호출 수만큼의 격리 기록 대조(모자라면 보류), 계획 내용 해시 `registered_plan_sha256` 고정과 실행 당시 해시 대조(다르면 모든 판정 보류, 인계 확인은 호출 전 거부). Windows 프로젝트 가상환경에서 Phase 1 엔진 19·도구 25 PASS(리허설 5개는 bubblewrap이 없어 건너뜀). 대상 서버 회귀는 연결 복구 후. 평가 자료 `draft` 유지. 모델 호출 0회. 커밋·push 없음(사용자 지시 대기). |
+| 2026-12-12 KST | tools/phase1/scoring.py, tests/phase1/test_tools.py, evaluation/phase1/(review-notes·REVIEW), docs/poc/phase-1.md·decisions.md·phase-status.md, README.md; 대상 서버에 Windows 작업 트리 전체 반영(파일 37개 전송, docs/poc 증거 파일 23개 삭제) | Windows 개발 PC 세션이 SSH로 대상 서버에서 검증. 사용자 네 번째 확인(호출 식별자 중복) 반영: 빈·중복·다른 실행의 식별자가 있으면 격리·동작 판정 보류. 사용자 지시("서버도 똑같이 반영해")로 사용자의 docs/poc 증거 파일 통합을 포함해 서버 작업 트리를 Windows와 같게 맞춤(상태 60건·파일 내용 일치, 서버 기록 사전 대조). 대상 서버 Phase 1 49/49(엔진 19·도구 25·리허설 5), Runner 19/19, 0A 12/12, 0C 34/34 PASS, `run.py check` 통과, 검토본 해시 일치. 평가 자료 `draft` 유지. 모델 호출 0회. 커밋·push 없음(사용자 지시 대기). |
+| 2026-12-12 KST | 새 docs/design/phase-1-resume-prompt.md, docs/decisions.md·phase-status.md·poc/phase-1.md, README.md | 사용자가 최종 검토 의견(사전 등록 권고) 뒤 "확정했어". 사용자 지시로 등록과 실제 호출은 다음 세션에 넘기고 이어서 진행할 프롬프트를 작성. 등록 전에 고칠 시험(`test_refusals_before_any_call`이 `draft` 상태에 기댐), 등록 절차, 묶음별 승인 순서와 명령을 담음. `plan.json`은 `draft` 그대로. 모델 호출 0회. 사용자 요청으로 Phase 1 검토 반영분과 사용자의 docs/poc 정리를 함께 커밋·push. |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.

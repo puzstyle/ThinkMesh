@@ -7,7 +7,7 @@ from pathlib import Path
 
 import support  # noqa: F401  (sets sys.path)
 from support import MockCaller, sessions_dir, write_case
-from thinkmesh.engine import bundle as bl, compute, handoff, pipeline, quotes, schemas
+from thinkmesh.engine import bundle as bl, compute, evidence as ev, handoff, pipeline, quotes, schemas
 from thinkmesh.engine.errors import Stop
 from thinkmesh.engine.registry import Registry, RegistryError
 
@@ -182,6 +182,20 @@ class PipelineTest(CaseTest):
         rec, _ = self.run_case("drop_line,validate_fail")
         dropped = [f for f in rec["server_findings"][0] if f["code"] == "DRAFT_LINE_NOT_CARRIED"]
         self.assertEqual([f["text"] for f in dropped], ["개선 후 부하 시험을 통과해야 한다."])
+
+    def test_every_user_decision_must_land_in_the_handoff(self):
+        decisions = [{"id": "UD1", "question": "목표 응답 시간은 얼마로 할까?", "choice": "평균 500ms 이하"}]
+        rec, _ = self.run_case(decisions=decisions)
+        bundle = self.case(decisions=decisions)
+        rev = rec["revisions"][-1]
+
+        def codes(r):
+            return {f["code"] for f in handoff.server_findings(r, bundle, rec["items"], rec["relations"],
+                                                               rec["verdicts"], ev.Pool(bundle))}
+        self.assertIn("UD1", [s for c in rev["constraints"] for s in c["sources"]])
+        self.assertNotIn("DECISION_NOT_CARRIED", codes(rev))
+        dropped = {**rev, "constraints": [c for c in rev["constraints"] if "UD1" not in c["sources"]]}
+        self.assertIn("DECISION_NOT_CARRIED", codes(dropped))
 
     def test_verdict_without_evidence_counts_as_insufficient(self):
         rec, _ = self.run_case("no_evidence")

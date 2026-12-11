@@ -110,6 +110,10 @@ def server_findings(rev, bundle, items, relations, verdicts, pool):
         if rid not in cited:
             out.append(_f(1, "REQUIREMENT_NOT_CARRIED", f"사용자 요구 {rid}가 인계본에 연결되지 않았다",
                           text=bundle.registry.get(rid)["text"]))
+    for rid in bundle.registry.ids("decision"):
+        if rid not in cited:
+            out.append(_f(1, "DECISION_NOT_CARRIED", f"사용자 결정 {rid}가 확정 요구·제약·완료 조건에 연결되지 않았다",
+                          text=bundle.registry.get(rid)["text"]))
     befores = [ch["before"] for ch in rev["changes"]]
     for seg in bundle.draft.segments:
         if seg.ref in cited or HEADING.match(seg.text):

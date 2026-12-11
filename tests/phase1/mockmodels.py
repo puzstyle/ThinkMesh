@@ -233,7 +233,10 @@ def handoff_check(prompt):
     tasks = [{"title": t, "summary": t} for t in re.findall(r"^### T\d+\. (.*)$", md, re.M)]
     tests = [{"task": "T1", "procedure": p, "expected": e}
              for p, e in re.findall(r"시험 절차: (.*)\n\s*- 기대 결과: (.*)", md)]
-    decisions = [{"question": q, "impact": "작업 보류", "affected": "T1"} for q in re.findall(r"^### Q\d+\. (.*)$", md, re.M)]
+    decisions = []
+    for m in re.finditer(r"^### Q\d+\. (.*)\n((?:(?!### |## ).*\n)*)", md, re.M):
+        options = re.findall(r"^- 선택지 · (.*)$", m.group(2), re.M)
+        decisions.append({"question": m.group(1), "impact": "; ".join(options) or "작업 보류", "affected": "T1"})
     return {"tasks": tasks, "tests": tests, "decisions": decisions}
 
 

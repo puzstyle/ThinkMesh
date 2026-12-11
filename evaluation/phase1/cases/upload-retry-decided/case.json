@@ -1,0 +1,18 @@
+{
+  "id": "upload-retry-decided",
+  "title": "모바일 파일 업로드 안정화(중복 보관 결정 후)",
+  "kind": "representative",
+  "draft": "draft.md",
+  "files": ["files/upload-api.md"],
+  "requirements": [],
+  "decisions": [
+    {
+      "id": "UD1",
+      "question": "같은 업로드 요청을 다시 받으면 파일을 어떻게 보관할까?",
+      "choice": "동일 요청의 파일은 하나만 보관한다"
+    }
+  ],
+  "options": {
+    "web_search": false
+  }
+}

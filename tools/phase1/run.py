@@ -7,8 +7,8 @@
     python3 tools/phase1/run.py carryover codex-split --approved 2    input over the Codex cap, split
     python3 tools/phase1/run.py carryover claude-write-delete --approved 1
     python3 tools/phase1/run.py pilot --approved 9                    load-100 with Dual, to the end
-    python3 tools/phase1/run.py matrix --label b1 --cases load-100,upload-retry,D01,D02 --approved 108
-    python3 tools/phase1/run.py handoff-check --labels b1,b2 --approved 8
+    python3 tools/phase1/run.py matrix --label b1 --cases load-100,upload-retry --approved 54
+    python3 tools/phase1/run.py handoff-check --labels b1,b2,b3,b4,b5 --approved 9
     python3 tools/phase1/run.py score pilot | score matrix --labels b1,b2    first verdicts, no call
 
 Records go to ~/phase1-private/ (outside Git). A record directory is never reused, nothing is retried,
@@ -107,11 +107,19 @@ def _data_digests():
 
 # Conditions ---------------------------------------------------------------------------------------
 
-def case_plans(plan_json, case_id, conditions=None):
-    """Engine plans for one case: odd-numbered cases (matrix order) put Claude in the repeat, same-model
-    and Dual-lead seats, even-numbered cases put Codex there."""
+def case_lead(plan_json, case_id):
+    """The provider in the repeat, same-model and Dual-lead seats: the plan's leads table, else
+    Claude for odd-numbered cases (matrix order) and Codex for even-numbered ones."""
     matrix = plan_json["studies"]["matrix"]
-    lead = "claude" if (matrix["cases"].index(case_id) + 1) % 2 else "codex"
+    if case_id in matrix.get("leads", {}):
+        return matrix["leads"][case_id]
+    return "claude" if (matrix["cases"].index(case_id) + 1) % 2 else "codex"
+
+
+def case_plans(plan_json, case_id, conditions=None):
+    """Engine plans for one case under every chosen condition."""
+    matrix = plan_json["studies"]["matrix"]
+    lead = case_lead(plan_json, case_id)
     out = {}
     for name, cond in matrix["conditions"].items():
         if conditions and name not in conditions:
@@ -332,11 +340,15 @@ def _dual_records(ctx, labels, cases):
 
 
 async def run_handoff_check(ctx, labels, approved, cases=None):
-    """A fresh agent gets only a Dual handoff and states the tasks, tests and open decisions."""
+    """A fresh agent gets only a Dual handoff and states the tasks, tests and open decisions. Its answer
+    is compared with the handoff (fidelity) and with the case's answer key (gold.json handoff_gold)."""
     plan_json = evalset.load_plan()
     cases = cases or plan_json["studies"]["handoff_check"]["cases"]
     if not labels or any(not LABEL.match(x) for x in labels):
         return {"refused": "invalid labels"}
+    changed = scoring.data_problems(_summaries(ctx, "matrix", labels), _data_digests())
+    if changed:
+        return {"refused": "matrix batches ran with other evaluation data: " + "; ".join(changed)}
     recs = _dual_records(ctx, labels, cases)
     usable = {c: r for c, r in recs.items() if r.get("handoff_md") and r.get("lead") in PROVIDERS}
     skipped = sorted(set(cases) - set(usable))
@@ -367,10 +379,12 @@ async def run_handoff_check(ctx, labels, approved, cases=None):
                                schemas.HANDOFF_CHECK, False)
             row = {"provider": provider, "code": res["code"], "delivered_sha256": rec.get("delivered_sha256")}
             if res["code"] == "OK":
-                row["recall"] = scoring.handoff_recall(rec["revisions"][-1], res["payload"])
+                gold = evalset.load_gold(case, plan_json)["handoff_gold"]
+                row["check"] = scoring.handoff_check(rec["revisions"][-1], res["payload"], gold)
             summary["cases"][case] = row
     except Stop as stop:
         summary["stopped"] = _brief(stop.result)
+    summary["pass_line"] = scoring.handoff_summary(summary["cases"], plan_json["studies"]["handoff_check"]["cases"])
     summary["calls"], summary["call_log"] = budget.used, log
     summary["login_ok_after"] = await _logins(ctx, providers, workspace)
     _write(series / "summary.json", summary)
@@ -383,10 +397,51 @@ def _mark(value):
     return {True: "O", False: "X", None: "-"}[value]
 
 
-def _sheet(study, labels, scored, tot, line):
+VERDICT = {True: "PASS", False: "FAIL", None: "판정 보류"}
+R1_OF = ("dual", "same_dual")  # also scored on their first revision, at the calls repeat uses
+
+
+def _gaps_text(gaps):
+    names = {"missing": "누락", "duplicate": "중복", "unexpected": "계획 밖"}
+    return "; ".join(f"{names[k]} {', '.join(v)}" for k, v in gaps.items() if v and k in names)
+
+
+def _line_summary(line, cover):
+    out = ["## 합격선 (자동 사전 판정)", ""]
+    if not cover["complete"]:
+        out += ["**중간 결과.** 계획의 사례가 모든 조건에 한 번씩 채점되지 않았다. 수치는 보여 주되 판정은 보류한다.", ""]
+        out += [f"- {cond}: {_gaps_text(g)}" for cond, g in cover["conditions"].items() if any(g.values())]
+        if cover["unexpected_conditions"]:
+            out.append(f"- 계획 밖 조건: {', '.join(cover['unexpected_conditions'])}")
+        out.append("")
+    if line.get("withheld"):
+        out += ["**실행 당시 자료와 다름.** 묶음이 실행될 때의 사례 파일이나 계획 내용이 지금과 다르다. "
+                "FAIL을 포함해 모든 판정을 보류한다.", ""] + [f"- {x}" for x in line["withheld"]] + [""]
+    op = line["operation"]
+    detail = op.get("pilot") or op.get("dual_status")
+    iso = op.get("isolation_detail") or {}
+    out.append(f"- 동작: {VERDICT[op['pass']]} · 격리 {VERDICT[op['isolation']]} · "
+               f"`{json.dumps(detail, ensure_ascii=False)}`")
+    out += [f"  - 격리 실패: {x}" for x in iso.get("broken", [])]
+    out += [f"  - 격리 확인 불가: {x}" for x in iso.get("missing", [])]
+    if "representative" in line:
+        rep = line["representative"]
+        cases = ", ".join(f"{c} {v['scored']}/{v['expected']}개" + (f" FAIL {'/'.join(v['failed'])}" if v["failed"] else "")
+                          for c, v in rep["cases"].items())
+        out.append(f"- 대표 사례({rep['condition']}): {VERDICT[rep['pass']]} · {cases}")
+    for name, c in line["quality"].items():
+        out.append(f"- 품질 {name}: {VERDICT[c['pass']]} · {c['dual']} {c['dual_in_handoff']} 대 {c['against']} "
+                   f"{c['other_in_handoff']} (차이 {c['gap']}) · 호출 {c['dual_calls']}회 대 {c['other_calls']}회 · "
+                   f"훼손 {c['dual_damaged']} 대 {c['other_damaged']} · 근거 없는 확정 {c['dual_unsourced']} 대 "
+                   f"{c['other_unsourced']}" + (f" · 보류 사유: {'; '.join(c['withheld'])}" if c["withheld"] else ""))
+    return out + [""]
+
+
+def _sheet(study, labels, scored, tot, line, cover):
     out = [f"# Phase 1 {study} 자동 사전 판정 ({', '.join(labels)})", "",
            "핵심어·위치 규칙으로 낸 첫 판정이다. 근거 칸의 항목을 기록(record.md·handoff.md)에서 읽고 확정한다. "
-           "O 맞음, X 아님, - 해당 없음.", ""]
+           "O 맞음, X 아님, - 해당 없음. `@r1`은 첫 검증 직후의 수정본(호출 수도 그 시점까지)이다.", ""]
+    out += _line_summary(line, cover)
     for cond, rows in scored.items():
         out += [f"## {cond}", ""]
         for r in rows:
@@ -408,34 +463,67 @@ def _sheet(study, labels, scored, tot, line):
                 for name, c in r["checks"].items():
                     out.append(f"- {name}: {'PASS' if c['pass'] else 'FAIL'} `{json.dumps(c['detail'], ensure_ascii=False)}`")
                 out.append("")
-    out += ["## 합계", "", "```json", json.dumps({"totals": tot, "pass_line": line}, ensure_ascii=False, indent=2),
-            "```", ""]
+    out += ["## 합계", "", "```json", json.dumps({"coverage": cover, "totals": tot, "pass_line": line},
+                                              ensure_ascii=False, indent=2), "```", ""]
     return "\n".join(out)
 
 
+def _summaries(ctx, study, labels):
+    """Each batch's summary.json (None when it is missing)."""
+    out = {}
+    for label in labels:
+        path = ctx.private_root / study / label / "summary.json"
+        out[label] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return out
+
+
 def score_study(ctx, study, labels):
+    """First verdicts over the batches' records. Every verdict is withheld while a planned record is
+    missing, while a batch's isolation log does not cover its calls, and whenever a batch ran with other
+    case files or another plan than the ones scoring now."""
     plan_json = evalset.load_plan()
-    scored = {}
+    scored, record_calls = {}, {label: {} for label in labels}
     for label in labels:
         for path in sorted((ctx.private_root / study / label).glob("*/*/record.json")):
             case, cond = path.parent.parent.name, path.parent.name
             rec = json.loads(path.read_text(encoding="utf-8"))
-            row = scoring.score_run(rec, evalset.load_gold(case, plan_json), evalset.load_bundle(case, plan_json),
-                                    evalset.kind_of(case, plan_json))
-            row["label"] = label
-            scored.setdefault(cond, []).append(row)
+            record_calls[label][f"{case}-{cond}"] = rec.get("calls") or 0
+            gold, bundle = evalset.load_gold(case, plan_json), evalset.load_bundle(case, plan_json)
+            views = [(cond, rec)] + ([(f"{cond}@r1", scoring.r1_view(rec))] if cond in R1_OF else [])
+            for name, view in views:
+                row = scoring.score_run(view, gold, bundle, evalset.kind_of(case, plan_json))
+                row["label"] = label
+                scored.setdefault(name, []).append(row)
     if not scored:
         return {"refused": f"no records under {study}/{','.join(labels)}"}
     tot = scoring.totals(scored)
-    line = scoring.pass_line(tot)
+    spec = plan_json["pass_line"]
+    expected = plan_json["studies"][study]["cases"]
+    conditions = (plan_json["studies"]["pilot"]["conditions"] if study == "pilot"
+                  else list(plan_json["studies"]["matrix"]["conditions"]))
+    conditions = conditions + [f"{c}@r1" for c in conditions if c in R1_OF]
+    cover = scoring.coverage(scored, expected, conditions)
+    defects = [c for c in expected if c in plan_json["cases"]["defects"]]
+    comparisons = {k: plan_json["comparisons"][k] for k in spec["quality"]["comparisons"]}
+    summaries, now = _summaries(ctx, study, labels), _data_digests()
+    isolation = scoring.isolation_line(summaries, record_calls)
+    line = {"operation": scoring.operation_line(study, scored, spec["operation"], isolation["pass"], expected),
+            "quality": scoring.pass_line(tot, comparisons, spec["quality"]["margin"], defects)}
+    line["operation"]["isolation_detail"] = isolation
+    if study == "matrix":
+        line["representative"] = scoring.representative_line(scored, spec["representative"])
+    changed = scoring.data_problems(summaries, now)
+    scoring.withhold_all(line, changed)
     name = f"{study}-{'-'.join(labels)}"
-    out = {"study": study, "labels": labels, "data": _data_digests(), "totals": tot, "pass_line": line,
-           "runs": scored}
+    out = {"study": study, "labels": labels, "data": now, "data_changed": changed, "coverage": cover,
+           "totals": tot, "pass_line": line, "runs": scored}
     _write(ctx.private_root / study / f"score-{'-'.join(labels)}.json", out)
     sheets = ctx.sessions / "phase1-sheets"
     sheets.mkdir(parents=True, exist_ok=True)
-    (sheets / f"{name}.md").write_text(_sheet(study, labels, scored, tot, line), encoding="utf-8")
-    return {"study": study, "labels": labels, "totals": tot, "pass_line": line, "sheet": str(sheets / f"{name}.md")}
+    (sheets / f"{name}.md").write_text(_sheet(study, labels, scored, tot, line, cover), encoding="utf-8")
+    return {"study": study, "labels": labels, "interim": not cover["complete"] or bool(changed),
+            "data_changed": changed, "coverage": cover, "totals": tot, "pass_line": line,
+            "sheet": str(sheets / f"{name}.md")}
 
 
 # Call ceilings ----------------------------------------------------------------------------------

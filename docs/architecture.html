@@ -670,7 +670,7 @@ footer{margin-top:24px;font-size:13px;color:var(--muted)}
   </svg>
   </div>
   <ul class="notes">
-    <li>단일 <code>puzzle</code> 계정에서 Provider별 설정을 분리합니다. 0B에서는 실제 구독 프로필을 쓴 두 CLI 모두 bubblewrap 안에서 보호 대상 경로 15개에 접근할 수 없음을 확인했습니다. 운영 적용은 D-9에서 결정합니다. <a href="poc/phase0b-isolation-2026-12-07.txt">격리 실측 기록</a></li>
+    <li>단일 <code>puzzle</code> 계정에서 Provider별 설정을 분리합니다. 0B에서는 실제 구독 프로필을 쓴 두 CLI 모두 bubblewrap 안에서 보호 대상 경로 15개에 접근할 수 없음을 확인했습니다. 운영 적용은 D-9에서 결정합니다. <a href="poc/phase-0b-evidence.md#phase0b-isolation-2026-12-07">격리 실측 기록</a></li>
     <li>ProcessRunner가 닿지 못하는 경우가 둘 있습니다. 프로세스 그룹을 벗어난 자손(<code>setsid</code>)과 Runner 자체가 강제 종료된 경우입니다. Phase 2의 서비스 cgroup(<code>KillMode=control-group</code>)으로 정리하고, PID 재사용 방지(pidfd)와 출력이 없을 때 끊는 idle timeout은 Phase 1에서 검토합니다.</li>
     <li>큰 입력은 서버 런 디렉터리 파일로 두고 조용히 자르지 않습니다. Codex 0.172.0은 한 요청이 1,048,576자를 넘으면 거부해(2MB FAIL) 나눠 보내야 하며, 그 방식은 미검증입니다. Claude 2MB 읽기는 통과했지만 캐시 읽기 사용량이 500KB의 약 70배였습니다.</li>
     <li>사용자 입력·첨부·웹·모델 출력은 비신뢰 데이터입니다. 첨부 안의 지시문은 데이터로 다룹니다. 이미지 속 파일 생성 지시문 실측에서 두 Provider 모두 도구 시도 0건이었습니다.</li>

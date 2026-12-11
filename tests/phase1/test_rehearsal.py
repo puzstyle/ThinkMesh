@@ -98,6 +98,10 @@ class Rehearsal(unittest.TestCase):
         checks = score["totals"]["dual"]["representative_checks"]
         self.assertEqual(len(checks), 6)
         self.assertTrue(checks["load-100:revision_match"])
+        self.assertEqual(len(score["totals"]["dual@r1"]["representative_checks"]), 5)  # no revision_match on r1
+        self.assertFalse(score["interim"])  # the pilot plan names one case under Dual: complete
+        operation = score["pass_line"]["operation"]
+        self.assertEqual((operation["pilot"]["scored"], operation["isolation"]), (6, True))
         self.assertTrue(Path(score["sheet"]).is_file())
         again = go(run.run_batch(ctx, "pilot", "p1", ["load-100"], 9, ["dual"]))
         self.assertIn("already used", again["refused"])
@@ -114,14 +118,32 @@ class Rehearsal(unittest.TestCase):
         same = [r for r, _ in recs if "-same_dual-" in r["attempt"]]
         self.assertEqual({r["provider"] for r in same}, {"claude"})  # D01 is odd-numbered: Claude's case
         score = run.score_study(ctx, "matrix", ["m1"])
-        self.assertEqual(set(score["totals"]), {"claude_direct", "codex_direct", "repeat", "same_dual", "dual"})
+        self.assertEqual(set(score["totals"]), {"claude_direct", "codex_direct", "repeat", "same_dual", "dual",
+                                                "same_dual@r1", "dual@r1"})
         self.assertEqual(score["totals"]["dual"]["defects"], 4)
-        self.assertIn("vs_best_single", score["pass_line"])
+        quality = score["pass_line"]["quality"]
+        self.assertEqual(set(quality), {"vs_best_single", "vs_repeat_same_calls", "vs_repeat_full", "vs_same_dual"})
+        same = quality["vs_repeat_same_calls"]
+        self.assertEqual((same["dual_calls"], same["other_calls"], same["calls_mismatch"]), (7, 7, {}))
+        # one case of nine scored: an interim result, every verdict withheld
+        self.assertTrue(score["interim"])
+        self.assertEqual(len(score["coverage"]["conditions"]["dual"]["missing"]), 8)
+        self.assertEqual({k: v["pass"] for k, v in quality.items()}, dict.fromkeys(quality))
+        self.assertIsNone(score["pass_line"]["operation"]["pass"])
+        self.assertIsNone(score["pass_line"]["representative"]["pass"])
+        self.assertEqual((quality["vs_repeat_full"]["dual_calls"], quality["vs_repeat_full"]["other_calls"]), (9, 7))
+        self.assertEqual(score["pass_line"]["operation"]["dual_status"]["not_allowed"], {})
+        self.assertTrue(score["pass_line"]["operation"]["isolation"])
         check = go(run.run_handoff_check(ctx, ["m1"], 1, ["D01"]))
         self.assertIsNone(check["stopped"])
         row = check["cases"]["D01"]
         self.assertEqual((row["provider"], row["code"]), ("codex", "OK"))
-        self.assertTrue(row["recall"]["pass"], row["recall"])
+        self.assertTrue(row["check"]["fidelity"]["pass"], row["check"])
+        # the mock handoff is generic ("요구사항 구현"): the case's answer key catches it
+        self.assertFalse(row["check"]["gold"]["pass"], row["check"])
+        self.assertLess(row["check"]["gold"]["tasks"]["recall"], 1.0)
+        summary = check["pass_line"]
+        self.assertEqual((summary["pass"], summary["failed"], len(summary["missing"])), (False, ["D01"], 8))
 
     def test_codex_split_goes_through_stdin(self):
         ctx = self.ctx("split")
