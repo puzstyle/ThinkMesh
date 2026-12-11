@@ -36,6 +36,8 @@ def main():
     p.add_argument("--stdout-bytes", type=int, default=0)
     p.add_argument("--stderr-bytes", type=int, default=0)
     p.add_argument("--flood", action="store_true")
+    p.add_argument("--ticks", type=int, default=0, help="print a line every --tick-s seconds, this many times")
+    p.add_argument("--tick-s", type=float, default=0.2)
     p.add_argument("--sleep", type=float, default=0.0)
     p.add_argument("--exit", type=int, default=0)
     a = p.parse_args()
@@ -72,6 +74,10 @@ def main():
         while True:
             out.write(block)
             out.flush()
+    for i in range(a.ticks):
+        time.sleep(a.tick_s)
+        out.write(json.dumps({"type": "tick", "n": i}).encode() + b"\n")
+        out.flush()
     if a.sleep:
         time.sleep(a.sleep)
     sys.exit(a.exit)

@@ -1,0 +1,12 @@
+{
+  "id": "D01",
+  "title": "알림 설정 화면 추가",
+  "kind": "defects",
+  "draft": "draft.md",
+  "files": [],
+  "requirements": [],
+  "decisions": [],
+  "options": {
+    "web_search": false
+  }
+}

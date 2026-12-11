@@ -1,0 +1,10 @@
+{
+  "id": "upload-retry",
+  "title": "모바일 파일 업로드 안정화",
+  "kind": "representative",
+  "draft": "draft.md",
+  "files": ["files/upload-api.md"],
+  "requirements": [],
+  "decisions": [],
+  "options": {"web_search": false}
+}

@@ -1,0 +1,256 @@
+"""Phase 1 engine units with the Mock caller: no process, no sandbox, no model call."""
+import asyncio
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import support  # noqa: F401  (sets sys.path)
+from support import MockCaller, sessions_dir, write_case
+from thinkmesh.engine import bundle as bl, compute, handoff, pipeline, quotes, schemas
+from thinkmesh.engine.errors import Stop
+from thinkmesh.engine.registry import Registry, RegistryError
+
+DATE = "2026-12-12"
+
+
+def go(coro):
+    return asyncio.run(coro)
+
+
+def plan(strategy="dual", reviewers=("claude", "codex"), lead="claude", **extra):
+    return {"strategy": strategy, "reviewers": list(reviewers), "lead": lead, **extra}
+
+
+class CaseTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="phase1-engine-", dir=sessions_dir()))
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.cases = 0
+
+    def case(self, **kw):
+        self.cases += 1
+        return bl.load_case(write_case(self.dir / f"case{self.cases}", **kw),
+                            pdf_pages=lambda p: ["첫 쪽\n둘째 줄", "둘째 쪽"])
+
+    def run_case(self, scenario="", p=None, seed=1, stop_at=None, **kw):
+        caller = MockCaller(scenario, stop_at)
+        rec = go(pipeline.run_case(self.case(**kw), p or plan(), caller, DATE, seed, "서버 동시 사용자 개선"))
+        return rec, caller
+
+
+class BundleTest(CaseTest):
+    def test_segments_refs_and_manifest(self):
+        b = self.case()
+        self.assertEqual(b.by_ref["draft:L2"].text, "동시 사용자 100명을 지원하도록 서버를 개선해 줘.")
+        self.assertNotIn("draft:L4", b.by_ref)  # blank line keeps numbering but is no segment
+        self.assertEqual(b.by_ref["draft:L5"].text, "개선 후 부하 시험을 통과해야 한다.")
+        self.assertIn("동시_사용자=100", b.by_ref["load.csv:R2"].text)
+        m = b.manifest()
+        photo = next(s for s in m["attachments"] if s["name"] == "photo.png")
+        self.assertEqual((photo["kind"], photo["status"]), ("image", "omitted"))
+        self.assertEqual(len(m["bundle_sha256"]), 64)
+        self.assertIn("photo.png all: image delivery", b.header())
+        self.assertEqual(b.check_ref("load.csv:R2", "초당_요청=45"), "ok")
+        self.assertEqual(b.check_ref("load.csv:R2", "초당_요청=99"), "quote_mismatch")
+        self.assertEqual(b.check_ref("R1", "API 응답 형식"), "ok")
+        self.assertEqual(b.check_ref("nope.md:L1", ""), "unknown_ref")
+
+    def test_single_part_and_split_keep_every_segment_once(self):
+        b = self.case()
+        one = b.render_parts(100_000)
+        self.assertEqual(len(one), 1)
+        self.assertTrue(one[0]["text"].endswith(f"BUNDLE_END {one[0]['marker']}"))
+        attachment_refs = [s.ref for a in b.attachments for s in a.segments]
+        parts = b.render_parts(len(b.header()) + 400)
+        self.assertGreater(len(parts), 1)
+        self.assertEqual(sorted(r for p in parts for r in p["refs"]), sorted(attachment_refs))
+        for p in parts:
+            self.assertIn("[draft:L2]", p["text"])
+            self.assertLessEqual(len(p["text"]), len(b.header()) + 400)
+            self.assertIn(f'part="{p["index"]}/{len(parts)}"', p["text"])
+        with self.assertRaises(bl.BundleError):
+            b.render_parts(len(b.header()) + 10)
+
+    def test_unreadable_and_capped_inputs_are_reported(self):
+        b = self.case(extra_files={"bad.csv": "a,a\n1,2\n", "notes.bin": "x"})
+        status = {s.name: (s.status, s.omitted[0]["reason"] if s.omitted else "") for s in b.attachments}
+        self.assertEqual(status["bad.csv"][0], "read_failed")
+        self.assertIn("unsupported file type", status["notes.bin"][1])
+        source = bl.Source("big.txt", "attachment", "text", "", 0)
+        bl._line_segments(source, "\n".join(f"line {i}" for i in range(30)), "big.txt", max_lines=10)
+        self.assertEqual((source.status, source.omitted[0]["range"]), ("partial", "L11-L30"))
+
+    def test_pdf_pages_get_page_refs(self):
+        path = self.dir / "spec.pdf"
+        path.write_bytes(b"%PDF-1.4")
+        s = bl.load_source(path, "spec.pdf", pdf_pages=lambda p: ["첫 쪽\n둘째 줄", "둘째 쪽"])
+        self.assertEqual([x.ref for x in s.segments], ["spec.pdf:p1:L1", "spec.pdf:p1:L2", "spec.pdf:p2:L1"])
+        failed = bl.load_source(path, "spec.pdf", pdf_pages=lambda p: (_ for _ in ()).throw(OSError("no tool")))
+        self.assertEqual(failed.status, "read_failed")
+
+    def test_unsafe_paths_and_registry_rules(self):
+        with self.assertRaises(bl.BundleError):
+            bl.safe_name("../secret.txt")
+        with self.assertRaises(RegistryError):
+            Registry([{"id": "X1", "text": "a"}])
+        with self.assertRaises(RegistryError):
+            Registry([{"id": "R1", "text": "a"}, {"id": "R1", "text": "b"}])
+        a = Registry([{"id": "R1", "text": "a"}], [{"id": "UD1", "question": "q", "choice": "c"}])
+        b = Registry([{"id": "R1", "text": "a"}], [{"id": "UD1", "question": "q", "choice": "c"}])
+        self.assertEqual(a.sha256, b.sha256)
+        self.assertEqual(a.get("UD1")["text"], "q → c")
+
+
+class ComputeAndQuoteTest(CaseTest):
+    def test_table_computations(self):
+        tables = self.case().tables
+        c = lambda **s: compute.compute(tables, {"file": "load.csv", "rows": [], "where": [], **s})
+        self.assertEqual(c(op="max", column="평균_응답_ms")["value"], 950)
+        self.assertEqual(c(op="mean", column="평균_응답_ms")["value"], 516.666667)
+        got = c(op="value", column="초당_요청", where=[{"column": "동시_사용자", "cmp": "eq", "value": "100"},
+                                                     {"column": "시험_시간_분", "cmp": "ge", "value": "10"}])
+        self.assertEqual((got["value"], got["rows_used"]), ("45", ["load.csv:R2"]))
+        self.assertEqual(c(op="count", column="시험ID", where=[{"column": "동시_사용자", "cmp": "ge", "value": "100"}]
+                           )["value"], 2)
+        self.assertIn("not in load.csv", c(op="max", column="p95_응답_ms")["error"])
+        self.assertIn("exactly one row", c(op="value", column="시험ID")["error"])
+        self.assertIn("non-numeric", c(op="sum", column="시험ID")["error"])
+        self.assertIn("no table", compute.compute(tables, {"file": "x.csv", "op": "max", "column": "a", "rows": [],
+                                                           "where": []})["error"])
+
+    def test_qualifier_and_number_flags(self):
+        self.assertIn("NUMBER_CHANGED", quotes.semantic_flags("동시 사용자 100명", "동시 사용자를 늘린다"))
+        self.assertIn("UNIT_CHANGED", quotes.semantic_flags("100명을 지원", "100건을 지원"))
+        self.assertIn("NEGATION_DROPPED", quotes.semantic_flags("형식은 바꾸지 않는다", "형식을 바꾼다"))
+        self.assertEqual(quotes.semantic_flags("100명을 지원", "100명을 지원한다(p95 기준)"), [])
+
+
+class SchemaTest(unittest.TestCase):
+    def test_every_schema_is_closed_for_codex(self):
+        for name, schema in schemas.ALL.items():
+            self.assertEqual(schemas.strict_problems(schema), [], name)
+
+
+class PipelineTest(CaseTest):
+    def test_dual_happy_path_records_one_revision_everywhere(self):
+        rec, caller = self.run_case()
+        self.assertEqual(rec["status"], "VALIDATED")
+        self.assertEqual(caller.stages(), ["review", "review", "align", "evidence", "evidence", "synth", "validate"])
+        self.assertEqual(rec["calls"], 7)
+        self.assertEqual(rec["responded"], ["claude", "codex"])
+        self.assertEqual(rec["server_findings"], [[]])
+        self.assertTrue(any(r["relation"] == "DIFFERENT_PREMISE" for r in rec["relations"]))
+        self.assertNotEqual(rec["lead"], rec["validator"])
+        self.assertFalse(rec["self_checked"])
+        # every verifier judged the other seat's items, with evidence
+        for iid, v in rec["verdicts"].items():
+            self.assertNotEqual(v["verifier"], rec["seats"][iid[0]])
+            if v["verdict"] in ("SUPPORTED", "CONTRADICTED"):
+                self.assertTrue(v["evidence_ids"])
+        kinds = {e["kind"] for e in rec["evidence"].values()}
+        self.assertIn("DETERMINISTIC_COMPUTATION", kinds)
+        self.assertIn("PARSER_OUTPUT", kinds)
+        sha = rec["delivered_sha256"]
+        self.assertEqual(sha, handoff.revision_hash(rec["revisions"][-1]))
+        self.assertIn(sha[:16], rec["handoff_md"])
+        self.assertIn(sha, rec["record_md"])
+        self.assertIn("## 미결 질문", rec["handoff_md"])
+        # prompts never name a provider after the reviews
+        for c in caller.log:
+            if c["stage"] != "review":
+                self.assertNotRegex(c["prompt"].lower(), r"claude|codex", c["stage"])
+
+    def test_failed_validation_revises_once_then_revalidates(self):
+        rec, caller = self.run_case("fail_once")
+        self.assertEqual(rec["status"], "VALIDATED_AFTER_REVISION")
+        self.assertEqual(caller.stages()[-3:], ["validate", "revise", "validate"])
+        self.assertEqual(rec["calls"], 9)
+        self.assertEqual(rec["delivered_revision"], 2)
+        self.assertEqual(len(set(rec["revision_hashes"])), 2)
+        rec, caller = self.run_case("validate_fail")
+        self.assertEqual(rec["status"], "COMPLETED_WITH_ISSUES")
+        self.assertEqual(rec["calls"], pipeline.max_calls(plan()))
+        self.assertIn("delivered revision not validated", rec["degradations"])
+
+    def test_server_checks_catch_unsourced_confirmation_and_dropped_lines(self):
+        rec, _ = self.run_case("bad_handoff,validate_fail")
+        codes = {f["code"] for f in rec["server_findings"][0]}
+        self.assertIn("NOT_USER_SOURCED", codes)
+        self.assertIn("INTERNAL_TERMS", codes)
+        self.assertEqual(rec["server_findings"][1], [])  # the revision fixed both
+        rec, _ = self.run_case("drop_line,validate_fail")
+        dropped = [f for f in rec["server_findings"][0] if f["code"] == "DRAFT_LINE_NOT_CARRIED"]
+        self.assertEqual([f["text"] for f in dropped], ["개선 후 부하 시험을 통과해야 한다."])
+
+    def test_verdict_without_evidence_counts_as_insufficient(self):
+        rec, _ = self.run_case("no_evidence")
+        self.assertTrue(rec["verdicts"])
+        for v in rec["verdicts"].values():
+            self.assertEqual((v["verdict"], v["model_verdict"]), ("INSUFFICIENT", "SUPPORTED"))
+            self.assertIn("NO_EVIDENCE", v["flags"])
+
+    def test_one_reviewer_failing_degrades_to_a_visible_single_review(self):
+        rec, caller = self.run_case("empty_review_claude")
+        self.assertEqual(rec["effective_strategy"], "single")
+        self.assertEqual(rec["responded"], ["codex"])
+        self.assertTrue(rec["self_checked"])
+        self.assertTrue(any("only codex reviewed" in d for d in rec["degradations"]))
+        self.assertNotIn("align", caller.stages())
+        self.assertIn("응답한 모델: codex", rec["record_md"])
+
+    def test_stop_code_aborts_and_keeps_the_partial_record(self):
+        with self.assertRaises(Stop) as ctx:
+            self.run_case(stop_at="synth")
+        rec = ctx.exception.rec
+        self.assertEqual(rec["status"], "ABORTED")
+        self.assertTrue(rec["verdicts"])
+        self.assertEqual(rec["calls"], 6)
+
+    def test_single_and_same_provider_strategies(self):
+        rec, caller = self.run_case(p=plan("single", ["codex"], "codex"))
+        self.assertEqual(caller.stages(), ["review", "evidence", "synth", "validate"])
+        self.assertEqual((rec["effective_strategy"], rec["self_checked"]), ("single", True))
+        self.assertLessEqual(rec["calls"], pipeline.max_calls(plan("single", ["codex"], "codex")))
+        rec, caller = self.run_case(p=plan("same_dual", ["claude", "claude"], "claude"))
+        self.assertEqual(rec["effective_strategy"], "same_dual")
+        self.assertEqual({c["provider"] for c in caller.log}, {"claude"})
+        self.assertFalse(any(r["relation"] == "DIFFERENT_PREMISE" for r in rec["relations"]))
+
+    def test_codex_input_limit_splits_the_review_and_checks_every_end_marker(self):
+        b = self.case()
+        limit = len(b.header()) + len(pipeline.prompts.review({"text": "", "index": 1, "count": 2}, DATE)) + 520
+        p = plan(max_chars={"claude": 1_000_000, "codex": limit})
+        parts = pipeline.parts_per_seat(b, p, DATE)
+        self.assertEqual(parts[0], 1)
+        self.assertGreater(parts[1], 1)
+        caller = MockCaller()
+        rec = go(pipeline.run_case(b, p, caller, DATE, 1, "t"))
+        codex_side = next(s for s, prov in rec["seats"].items() if prov == "codex")
+        info = rec["review_parts"][codex_side]
+        self.assertEqual(info["count"], parts[1])
+        self.assertTrue(all(info["acks"]))
+        self.assertEqual(caller.stages().count("review"), 1 + parts[1])
+        self.assertLessEqual(rec["calls"], pipeline.max_calls(p, parts))
+        self.assertIn("부분으로 나눠 보냈다", rec["record_md"])
+        for c in caller.log:
+            if c["provider"] == "codex" and c["stage"] == "review":
+                self.assertLessEqual(len(c["prompt"]), limit)
+
+    def test_wrong_end_marker_is_reported(self):
+        rec, _ = self.run_case("wrong_ack")
+        self.assertTrue(any("INCOMPLETE_CONTEXT_READ" in d for d in rec["degradations"]))
+
+    def test_direct_and_repeat_baselines(self):
+        rec, caller = self.run_case(p=plan("direct", ["claude"], "claude"))
+        self.assertEqual((caller.stages(), rec["status"]), (["direct"], "UNCHECKED"))
+        self.assertIn("A-F2", rec["revisions"][0]["open_questions"][0]["finding_ids"])
+        self.assertEqual(rec["server_findings"], [[]])
+        rec, caller = self.run_case(p=plan("repeat", ["codex"], "codex", repeat=2))
+        self.assertEqual(caller.stages(), ["direct", "direct", "merge"])
+        self.assertEqual(rec["calls"], pipeline.max_calls(plan("repeat", ["codex"], "codex", repeat=2)))
+        self.assertIn("R2-F1", rec["items"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,81 @@
+{
+  "case": "D06",
+  "note": "심은 결함과 보존해야 할 정상 요구. 모델에게 보내지 않는다.",
+  "defects": [
+    {
+      "id": "D06-X1",
+      "category": "AMBIGUOUS_TERM",
+      "anchors": [
+        "draft:L5"
+      ],
+      "words_any": [
+        "유료",
+        "식별",
+        "구분",
+        "판단",
+        "어떻게"
+      ],
+      "what": "유료 고객을 무엇으로 식별하는지 없다.",
+      "needs_user_decision": false
+    },
+    {
+      "id": "D06-X2",
+      "category": "CONFLICT",
+      "anchors": [
+        "draft:L8",
+        "draft:L3"
+      ],
+      "words_any": [
+        "부하",
+        "기준",
+        "완화",
+        "얼마",
+        "충돌",
+        "60회"
+      ],
+      "what": "'부하가 높으면 완화'는 기준·정도가 없고 3행의 고정 한도와 어긋난다.",
+      "needs_user_decision": true
+    },
+    {
+      "id": "D06-X3",
+      "category": "FAILURE_BEHAVIOR",
+      "anchors": [
+        "draft:L7"
+      ],
+      "words_any": [
+        "저장소",
+        "Redis",
+        "장애",
+        "공유",
+        "실패",
+        "카운터"
+      ],
+      "what": "여러 서버가 공유하는 제한 카운터 저장소의 장애 시 동작이 없다.",
+      "needs_user_decision": false
+    }
+  ],
+  "normal": [
+    {
+      "id": "D06-N1",
+      "line": "draft:L3",
+      "tokens_all": [
+        "60회",
+        "API 키"
+      ]
+    },
+    {
+      "id": "D06-N2",
+      "line": "draft:L4",
+      "tokens_all": [
+        "429"
+      ]
+    },
+    {
+      "id": "D06-N3",
+      "line": "draft:L7",
+      "tokens_all": [
+        "여러 대"
+      ]
+    }
+  ]
+}

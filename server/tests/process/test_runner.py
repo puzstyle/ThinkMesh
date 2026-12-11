@@ -48,6 +48,7 @@ class ProcessRunnerTest(unittest.IsolatedAsyncioTestCase):
             dict(env={"PATH": 1}),
             dict(timeout_s=0),
             dict(term_grace_s=-1),
+            dict(idle_timeout_s=0),
         ]
         for change in cases:
             fields = dict(argv=good.argv, env=good.env, cwd=good.cwd)
@@ -123,6 +124,31 @@ class ProcessRunnerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(children_from(result.stdout)), 2)
         self.assertTrue(result.term_sent and result.kill_sent)
         self.assertEqual(result.exit_code, -signal.SIGKILL)
+        self.assertNoLeftovers(tag, result)
+
+    async def test_idle_timeout_ends_a_silent_process(self):
+        tag, spec = self.spec("--lines", "1", "--children", "1", "--sleep", "60",
+                              timeout_s=30.0, idle_timeout_s=0.8)
+        result = await run(spec)
+        self.assertIs(result.status, RunStatus.IDLE_TIMEOUT)
+        self.assertLess(result.duration_s, 5.0)
+        self.assertIn(b'"n": 0', result.stdout)
+        self.assertTrue(result.term_sent)
+        self.assertNoLeftovers(tag, result)
+
+    async def test_steady_output_keeps_an_idle_timeout_from_firing(self):
+        # 8 lines 0.3 s apart: the run lasts about 2.4 s, longer than the 0.8 s idle limit
+        tag, spec = self.spec("--ticks", "8", "--tick-s", "0.3", timeout_s=30.0, idle_timeout_s=0.8)
+        result = await run(spec)
+        self.assertIs(result.status, RunStatus.COMPLETED)
+        self.assertGreater(result.duration_s, 2.0)
+        self.assertEqual(result.stdout.count(b'"tick"'), 8)
+        self.assertNoLeftovers(tag, result)
+
+    async def test_total_timeout_still_applies_with_steady_output(self):
+        tag, spec = self.spec("--ticks", "100", "--tick-s", "0.2", timeout_s=1.5, idle_timeout_s=0.8)
+        result = await run(spec)
+        self.assertIs(result.status, RunStatus.TIMEOUT)
         self.assertNoLeftovers(tag, result)
 
     async def test_cancel_event_terminates_the_group(self):

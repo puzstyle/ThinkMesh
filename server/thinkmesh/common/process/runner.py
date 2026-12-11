@@ -2,9 +2,14 @@
 
 One call runs one local process without a shell. stdout and stderr are read
 concurrently under a combined byte cap. On every exit path (normal exit,
-timeout, cancellation, output overflow, an error in the caller's callback) the
-process group the runner created is sent SIGTERM, then SIGKILL after a grace
-period, and the leader is reaped.
+timeout, idle timeout, cancellation, output overflow, an error in the caller's
+callback) the process group the runner created is sent SIGTERM, then SIGKILL
+after a grace period, and the leader is reaped.
+
+Phase 1 added the optional idle timeout: when neither stream has produced a
+byte for idle_timeout_s, the run ends as IDLE_TIMEOUT. Use it only for output
+modes that stream while working; a CLI that prints once at the end looks idle
+for its whole run.
 
 Known limit: a descendant that calls setsid() leaves the process group and is
 out of reach here, and so is everything if the runner's own process is killed.
@@ -31,6 +36,7 @@ LineCallback = Callable[[bytes], None]
 class RunStatus(str, Enum):
     COMPLETED = "COMPLETED"  # the process exited by itself; see exit_code
     TIMEOUT = "TIMEOUT"
+    IDLE_TIMEOUT = "IDLE_TIMEOUT"  # no output on either stream for idle_timeout_s
     CANCELLED = "CANCELLED"
     OUTPUT_TOO_LARGE = "OUTPUT_TOO_LARGE"
 
@@ -49,6 +55,7 @@ class RunSpec:
     max_output_bytes: int = 8 * 1024 * 1024  # stdout and stderr combined
     term_grace_s: float = 5.0
     drain_grace_s: float = 1.0  # wait for pipes to close after the leader exits
+    idle_timeout_s: Optional[float] = None  # None: only the total timeout applies
 
     def validate(self) -> None:
         if not self.argv or not all(isinstance(a, str) for a in self.argv):
@@ -70,6 +77,8 @@ class RunSpec:
             raise SpecError("timeout and output cap must be positive")
         if self.term_grace_s < 0 or self.drain_grace_s < 0:
             raise SpecError("grace periods must not be negative")
+        if self.idle_timeout_s is not None and self.idle_timeout_s <= 0:
+            raise SpecError("idle timeout must be positive or None")
 
 
 @dataclass(frozen=True)
@@ -94,8 +103,10 @@ class _Capture:
         self.stored = 0
         self.data = {"stdout": bytearray(), "stderr": bytearray()}
         self.overflow = asyncio.Event()
+        self.last_output = time.monotonic()
 
     def add(self, name: str, chunk: bytes) -> None:
+        self.last_output = time.monotonic()
         self.total += len(chunk)
         room = self.limit - self.stored
         if room > 0:
@@ -234,17 +245,30 @@ async def run(spec: RunSpec, *, on_stdout_line: Optional[LineCallback] = None,
     status = RunStatus.CANCELLED  # if the calling task is cancelled before a decision
     try:
         watched = [t for t in (exited, overflow, cancelled) if t is not None]
-        remaining = max(0.0, t0 + spec.timeout_s - time.monotonic())
-        done, _ = await asyncio.wait(watched, timeout=remaining,
-                                     return_when=asyncio.FIRST_COMPLETED)
+        deadline = t0 + spec.timeout_s
+        while True:
+            now = time.monotonic()
+            wake = deadline
+            if spec.idle_timeout_s is not None:
+                wake = min(wake, cap.last_output + spec.idle_timeout_s)
+            done, _ = await asyncio.wait(watched, timeout=max(0.0, wake - now),
+                                         return_when=asyncio.FIRST_COMPLETED)
+            if done:
+                break
+            now = time.monotonic()
+            if now >= deadline:
+                status = RunStatus.TIMEOUT
+                break
+            if spec.idle_timeout_s is not None and now >= cap.last_output + spec.idle_timeout_s:
+                status = RunStatus.IDLE_TIMEOUT
+                break
+            # output arrived while waiting: the idle deadline moved, wait again
         if overflow in done:
             status = RunStatus.OUTPUT_TOO_LARGE
         elif exited in done:
             status = RunStatus.COMPLETED
         elif cancelled is not None and cancelled in done:
             status = RunStatus.CANCELLED
-        else:
-            status = RunStatus.TIMEOUT
         if status is RunStatus.COMPLETED:
             await asyncio.wait(readers, timeout=spec.drain_grace_s)
             if cap.overflow.is_set():

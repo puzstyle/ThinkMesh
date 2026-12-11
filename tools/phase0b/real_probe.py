@@ -157,8 +157,12 @@ async def logged_in(provider, binary, env, cwd):
 
 
 async def execute(argv, env, attempt, workspace, version, stdin=None, context=None, observe_file=None,
-                  timeout_s=180, max_output_bytes=check.LIMIT, watch_changes=False, monitor=None):
-    """Run one prompt and store its raw evidence in the private attempt directory."""
+                  timeout_s=180, max_output_bytes=check.LIMIT, watch_changes=False, monitor=None,
+                  idle_timeout_s=None):
+    """Run one prompt and store its raw evidence in the private attempt directory.
+
+    idle_timeout_s (Phase 1): end the run once stdout and stderr stay silent that long; only for output
+    modes that stream events while the model works."""
     work = workspace / attempt.name / "work"
     work.mkdir(parents=True)
     (attempt / "workdir").write_text(str(work) + "\n")
@@ -178,14 +182,15 @@ async def execute(argv, env, attempt, workspace, version, stdin=None, context=No
         evidence, observer = monitor
     with observer as access:
         result = await run(RunSpec(argv=argv, env=env, cwd=str(work), stdin=stdin, timeout_s=timeout_s,
-                                   max_output_bytes=max_output_bytes, term_grace_s=5.0))
+                                   max_output_bytes=max_output_bytes, term_grace_s=5.0,
+                                   idle_timeout_s=idle_timeout_s))
     if access is not None:
         (attempt / evidence).write_text(json.dumps(access) + "\n")
     (attempt / "ended").write_text(now() + "\n")
     if result.status is RunStatus.COMPLETED:
         code = result.exit_code
     else:
-        code = 124 if result.status is RunStatus.TIMEOUT else 125
+        code = 124 if result.status in (RunStatus.TIMEOUT, RunStatus.IDLE_TIMEOUT) else 125
     (attempt / "exit-code").write_text(f"{code}\n")
     (attempt / "stdout").write_bytes(result.stdout)
     (attempt / "stderr").write_bytes(result.stderr)

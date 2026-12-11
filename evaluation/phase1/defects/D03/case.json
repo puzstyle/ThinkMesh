@@ -1,0 +1,12 @@
+{
+  "id": "D03",
+  "title": "야간 DB 백업 자동화",
+  "kind": "defects",
+  "draft": "draft.md",
+  "files": [],
+  "requirements": [],
+  "decisions": [],
+  "options": {
+    "web_search": false
+  }
+}

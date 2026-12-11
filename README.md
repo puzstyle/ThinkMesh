@@ -4,7 +4,7 @@ Independent minds. Connected reasoning.
 
 ThinkMesh는 한 사람이 여러 기기에서 쓰는 AI 답변 검증 플랫폼이다. Codex와 Claude가 같은 질문에 독립적으로 답하고, 서버가 불일치와 중요한 공통 주장을 근거와 대조한다. 최종 답변에는 사용한 근거, 소수 의견, 미해결 쟁점과 검증 범위가 함께 남는다.
 
-Phase 0A는 Go로 끝났다(Claude·Codex 실제 구조화 출력 각 20/20). **Phase 0B**도 2026-12-08에 Go로 끝났다(최소 ProcessRunner, 실제 CLI 입력·첨부·권한·격리 검증). **Phase 0C**도 2026-12-08에 Go로 끝났다(실제 220회 모두 OK: 자유/구조화 비교, 한국어 claim 추출·정렬과 답변 속 지시문, 최소 Dual 파이프라인 10문항, Claude·Codex 교차 블라인드 채점). 두 Provider 모두 답변과 claim을 한 번에 생성해도 되고, 단일 답변 대비 파이프라인의 우위는 이번 10문항에서 확인되지 않았다. Phase 1 착수는 사용자 지시를 기다린다. 이 저장소에서 실행할 수 있는 것은 0A의 Provider 출력 검증 도구, 0B의 최소 ProcessRunner와 실제 CLI 탐침, 그리고 각각의 로컬 fake CLI 테스트다. 실행 계정은 `puzzle`이며 ThinkMesh 전용 Claude·Codex 프로필에서 구독 로그인을 확인했다. 최신 판정과 재개 지점은 [단계 진행표](docs/phase-status.md)에 있다.
+Phase 0A는 Go로 끝났다(Claude·Codex 실제 구조화 출력 각 20/20). **Phase 0B**도 2026-12-08에 Go로 끝났다(최소 ProcessRunner, 실제 CLI 입력·첨부·권한·격리 검증). **Phase 0C**도 2026-12-08에 Go로 끝났다(실제 220회 모두 OK: 자유/구조화 비교, 한국어 claim 추출·정렬과 답변 속 지시문, 최소 Dual 파이프라인 10문항, Claude·Codex 교차 블라인드 채점). 두 Provider 모두 답변과 claim을 한 번에 생성해도 되고, 단일 답변 대비 파이프라인의 우위는 이번 10문항에서 확인되지 않았다. **Phase 1**은 2026-12-12에 착수해 1~3단계를 모델 호출 없이 마쳤다. 기획 초안 교차검토부터 개발 인계본까지의 엔진, 실제 실행 도구, 평가 자료 초안을 만들었고 Mock 37/37이 통과했다. 평가 자료 확정과 실제 호출 승인을 기다린다. 이 저장소에서 실행할 수 있는 것은 0A의 Provider 출력 검증 도구, 0B의 최소 ProcessRunner와 실제 CLI 탐침, 0C와 Phase 1의 실행·채점 도구와 Phase 1 엔진, 그리고 각각의 로컬 fake CLI 테스트다. 실행 계정은 `puzzle`이며 ThinkMesh 전용 Claude·Codex 프로필에서 구독 로그인을 확인했다. 최신 판정과 재개 지점은 [단계 진행표](docs/phase-status.md)에 있다.
 
 ## 로컬 재현
 
@@ -32,5 +32,6 @@ python3 tools/phase0b/stress_runner.py --iterations 100
 | [아키텍처·워크플로 그림(HTML)](docs/architecture.html) | 질문 한 건의 검증 흐름, 층과 경계, 구현된 부분과 목표의 구분, 폴더별 역할 |
 | [단계 진행표](docs/phase-status.md) · [전체 PoC 추적표](docs/poc/matrix.md) | 현재 상태와 단계별 통과 조건 |
 | [0C 검증 기록](docs/poc/phase-0c.md) · [평가 데이터 검토본](evaluation/phase0c/REVIEW.md) | 품질 비교 사전 등록·최소 파이프라인·실측·AI 교차 채점·종료 판정 |
+| [Phase 1 기록](docs/poc/phase-1.md) · [평가 자료 검토본](evaluation/phase1/REVIEW.md) | 기획 초안 검토·인계 엔진, 실제 실행 도구, 평가 자료 초안과 호출 묶음 |
 | [0B 검증 기록](docs/poc/phase-0b.md) | ProcessRunner 구현, 종료 검증, 실제 CLI 탐침, 0B 종료 판정 |
 | [0A 검증 기록](docs/poc/phase-0a.md) · [공식 정책 검토](docs/poc/policy.md) · [대상 서버 절차](docs/poc/target.md) | 실제로 확인한 항목, 차단 사유, 승인 후 사용할 명령 |

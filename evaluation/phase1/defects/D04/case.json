@@ -1,0 +1,12 @@
+{
+  "id": "D04",
+  "title": "로그인 실패 잠금",
+  "kind": "defects",
+  "draft": "draft.md",
+  "files": [],
+  "requirements": [],
+  "decisions": [],
+  "options": {
+    "web_search": false
+  }
+}

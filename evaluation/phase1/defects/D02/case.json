@@ -1,0 +1,12 @@
+{
+  "id": "D02",
+  "title": "주문 내역 CSV 내보내기",
+  "kind": "defects",
+  "draft": "draft.md",
+  "files": [],
+  "requirements": [],
+  "decisions": [],
+  "options": {
+    "web_search": false
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "case": "D04",
+  "note": "심은 결함과 보존해야 할 정상 요구. 모델에게 보내지 않는다.",
+  "defects": [
+    {
+      "id": "D04-X1",
+      "category": "CONFLICT",
+      "anchors": [
+        "draft:L3",
+        "draft:L4",
+        "draft:L5"
+      ],
+      "words_any": [
+        "자동",
+        "30분",
+        "충돌",
+        "모순",
+        "상충",
+        "관리자만"
+      ],
+      "what": "30분 뒤 풀리는지(3·5행), 관리자만 푸는지(4행)가 충돌한다.",
+      "needs_user_decision": true
+    },
+    {
+      "id": "D04-X2",
+      "category": "AMBIGUOUS_TERM",
+      "anchors": [
+        "draft:L6"
+      ],
+      "words_any": [
+        "보안팀",
+        "권고",
+        "출처",
+        "문서",
+        "어떤"
+      ],
+      "what": "'보안팀 권고'의 내용과 3행의 수치 중 무엇이 우선인지 없다.",
+      "needs_user_decision": true
+    },
+    {
+      "id": "D04-X3",
+      "category": "UNTESTABLE_DONE",
+      "anchors": [
+        "draft:L7"
+      ],
+      "words_any": [
+        "QA",
+        "기준",
+        "시험",
+        "절차",
+        "항목"
+      ],
+      "what": "'QA가 확인'은 시험 항목과 기대 결과가 아니다.",
+      "needs_user_decision": false
+    }
+  ],
+  "normal": [
+    {
+      "id": "D04-N1",
+      "line": "draft:L3",
+      "tokens_all": [
+        "5회",
+        "30분"
+      ]
+    },
+    {
+      "id": "D04-N2",
+      "line": "draft:L5",
+      "tokens_all": [
+        "남은"
+      ]
+    }
+  ]
+}

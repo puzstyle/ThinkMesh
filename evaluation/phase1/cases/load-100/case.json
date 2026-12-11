@@ -1,0 +1,10 @@
+{
+  "id": "load-100",
+  "title": "주문 조회 서버 동시 사용자 개선",
+  "kind": "representative",
+  "draft": "draft.md",
+  "files": ["files/design.md", "files/load.csv"],
+  "requirements": [],
+  "decisions": [],
+  "options": {"web_search": false}
+}

@@ -1,0 +1,12 @@
+{
+  "id": "D05",
+  "title": "프로필 이미지 업로드",
+  "kind": "defects",
+  "draft": "draft.md",
+  "files": [],
+  "requirements": [],
+  "decisions": [],
+  "options": {
+    "web_search": false
+  }
+}

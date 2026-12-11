@@ -1,0 +1,12 @@
+{
+  "id": "D06",
+  "title": "공개 API 호출 제한",
+  "kind": "defects",
+  "draft": "draft.md",
+  "files": [],
+  "requirements": [],
+  "decisions": [],
+  "options": {
+    "web_search": false
+  }
+}
