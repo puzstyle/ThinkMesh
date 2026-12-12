@@ -12,7 +12,8 @@ CLAIM_RULE = ("claims에는 판단에 쓴 사실 주장을 하나씩 넣는다. 
               "claim_type은 FACT, CALCULATION, RECOMMENDATION(~하는 것이 좋다는 권고), ASSUMPTION(네가 둔 전제), "
               "REQUIREMENT(사용자가 요구한 것) 중 하나다. 너의 제안을 REQUIREMENT로 쓰지 마라. 표의 값을 세거나 계산해야 하면 "
               "직접 계산하지 말고 data_checks로 요청하라. op는 value(한 행의 값)·list·count·sum·mean·min·max, file은 첨부 이름, "
-              "column은 열 이름, rows는 행 위치 목록(비우면 전체), where는 조건(cmp: eq, ne, gt, ge, lt, le)이다. 서버가 계산해 "
+              "column은 열 이름, rows는 표에 표시된 첨부명 포함 행 위치 목록(예: load.csv:R3, 비우면 전체)이다. "
+              "시험 ID나 행 번호만 쓰지 마라. where는 조건(cmp: eq, ne, gt, ge, lt, le)이다. 서버가 계산해 "
               "다음 단계에 근거로 붙인다.")
 RELATION_RULE = ("관계는 다섯 가지다. AGREE: 같은 내용. CONTRADICT: 서로 상반되어 둘 다 참일 수 없음. ONLY_ONE: 한쪽에만 있음(상대 "
                  "ID 목록은 비움). DIFFERENT_PREMISE: 같은 대상을 서로 다른 전제·단위·조건·범위로 해석함(예: '100명'을 한쪽은 동시 "
@@ -27,11 +28,21 @@ HANDOFF_RULES = (
     "- 원문 표현을 고쳐야 하면 changes에 변경 전 문구(before, 초안에서 그대로 복사), 변경 후 문구(after), 이유, 관련 검토 "
     "항목 ID(finding_ids), 근거 ID(evidence_ids)를 남긴다. 새로 넣는 문구는 before를 비운다.\n"
     "- 검토자가 제안했지만 사용자가 정하지 않은 것은 proposals에 둔다. 두 검토자가 같은 제안을 해도 확정 사항이 아니다.\n"
+    "- 합격에 사용할 지표의 종류, 결합 방식, 한도와 예외 정책은 각각 별개의 결정이다. 작업 출력·완료 조건·변경 후 문구에도 "
+    "이를 임의로 의무화하지 마라. done_criteria.sources에 해당 정책을 승인한 원문·사용자 결정 위치를 적는다. "
+    "미결이면 측정 절차와 기록할 값까지만 정하고, 합격 판정은 해당 질문에 대한 결정까지 보류한다. "
+    "각 질문의 blocked_tasks에는 사전 측정을 포함해 그 결정에 의존하는 작업을 모두 연결한다.\n"
+    "- 미결 질문마다 각 선택지를 바꿔도 작업 절차·출력·제출물·기대 결과와 충돌 해소 내용이 성립하는지 확인한다. "
+    "선택에 따라 달라지는 시험 조건, 추가 계측, 비교 자료는 해당 절차와 산출물에 각각 선택 조건을 적거나 보류한다. "
+    "해소된 사실과 남은 선택을 분리하고, 이미 정해진 제약을 다시 선택지로 열지 마라.\n"
     "- 의견 충돌이나 전제 차이가 첨부 자료나 사용자 결정으로 풀리면 resolved_conflicts에 해소 내용과 근거(evidence_ids 또는 "
     "sources)를 남긴다. 제품 선택이 필요하면 open_questions에 질문, 선택지 두 개 이상과 각 선택의 영향, 결정 전까지 보류할 "
     "작업 ID(blocked_tasks)를 남긴다.\n"
     "- 판정이 INSUFFICIENT·PARTIAL인 중요한 내용, 자료로 확인할 수 없는 성능·조건은 unverified에 이유와 함께 남긴다. "
     "확인되지 않은 것을 확정 표현으로 쓰지 마라.\n"
+    "- 자료에 어떤 측정치가 없다는 사실이 SUPPORTED여도 그 성능이 검증된 것은 아니다. 검토에서 찾은 각 한계를 "
+    "unverified에 item_ids, 원인, 판단할 수 없는 대상과 함께 적는다. 평균만 있으면 피크 응답, 짧은 시험만 있으면 "
+    "지속 성능을 판단할 수 있는지 각각 밝힌다. 향후 수집 제안이나 시험 선택지로 대체하지 마라.\n"
     "- tasks에는 작업마다 입력, 출력, 제출할 산출물, 선행 작업을 쓴다. done_criteria에는 작업마다 하나 이상, 재현할 수 있는 "
     "시험 절차(procedure), 기대 결과(expected), 판정 지표(metric)를 쓴다. 기대 결과의 수치는 확정 요구와 사용자 결정에서만 "
     "가져오고, 미결 질문에 달린 값은 '결정 후 확정'으로 남긴다.\n"
@@ -95,11 +106,14 @@ def align(draft_block, items):
 
 
 def _evidence_block(pieces):
+    """Render checked evidence without exposing the verifier's identity."""
     rows = []
     for e in pieces:
         if e["kind"] == "DETERMINISTIC_COMPUTATION":
             value = e["value"] if e["ok"] else f"계산 실패: {e['error']}"
             rows.append(f"- [{e['id']}] 서버 계산 {e['expr']} = {value} (사용한 행: {', '.join(e['rows_used']) or '없음'})")
+        elif e["kind"] == "EXTERNAL_SOURCE":
+            rows.append(f"- [{e['id']}] 외부 출처 {e['url']} {e['excerpt']}")
         else:
             label = "사용자 제공" if e["kind"] == "USER_PROVIDED" else "첨부에서 읽음"
             rows.append(f"- [{e['id']}] {label} [{e['ref']}] {e['text']}")
@@ -152,13 +166,21 @@ VALIDATE_RULE = ("검증 항목 10개: " + ", ".join(f"{n} {t}" for n, t in {
     9: "작업의 입력·출력·산출물 누락", 10: "본문에 남은 내부 표현(검토 항목 ID, '원장' 등)"}.items()))
 
 
-def validate(date, draft_block, handoff_md, rev, server_findings, verdicts):
+def validate(date, draft_block, handoff_md, rev, server_findings, verdicts, items=(), pieces=()):
+    """Let the validator compare the handoff to reviews and the evidence behind verdicts."""
     return (f"기준일은 {date}(KST)이다. 다른 AI가 기획 초안을 바탕으로 쓴 개발 인계본이 사용자의 의도를 보존했는지 검증하라. "
             f"{VALIDATE_RULE}. 10개 항목을 모두 checks에 하나씩 넣고 status(pass, fail, not_applicable), severity, reason, "
             f"quote(문제 문장, 없으면 빈 문자열)를 채운다. 두 검토자가 같은 제안을 했어도 사용자 결정이 없으면 확정 요구가 될 수 "
-            f"없다. 서버 점검 결과는 규칙으로 찾은 후보다. 실제 문제면 fail로, 오탐이면 reason에 이유를 적어라. fail이 하나라도 "
+            f"없다. 검토에서 드러난 자료의 한계가 미확인 사항에 남았는지, 작업·완료 조건이 미결 정책을 의무화했는지 "
+            f"원문·선택된 결정·근거와 대조하라. 각 질문의 다른 선택지를 택하면 blocked_tasks의 절차·산출물이나 "
+            f"resolved_conflicts의 내용과 모순되는지 확인하고, 모순이면 질문과 해당 문구를 함께 지적하라. "
+            f"서버가 붙인 버전·내용 해시·검증 상태는 10번 본문 검사에서 제외한다. "
+            f"PARTIAL·INSUFFICIENT인 중요 항목은 미확인 사항의 item_ids와 설명 양쪽을 확인하라. "
+            f"서버 점검 결과는 규칙으로 찾은 후보다. 실제 문제면 fail로, 오탐이면 reason에 이유를 적어라. fail이 하나라도 "
             f"있으면 overall은 fail이다. {NO_TOOLS} {DATA_RULE}\n\n{draft_block}\n\n<handoff>\n{handoff_md}\n</handoff>\n\n"
             f"<handoff_structure>\n{json.dumps(rev, ensure_ascii=False)}\n</handoff_structure>\n\n"
+            f"<review_items>\n{chr(10).join(item_line(i) for i in items)}\n</review_items>\n\n"
+            f"<evidence>\n{_evidence_block(pieces)}\n</evidence>\n\n"
             f"<verdicts>\n{_verdict_block(verdicts)}\n</verdicts>\n\n"
             f"<server_findings>\n{json.dumps(server_findings, ensure_ascii=False)}\n</server_findings>")
 

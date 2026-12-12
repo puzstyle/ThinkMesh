@@ -1,5 +1,7 @@
 # Phase 0C 실측 기록
 
+> 2026-12-12에 비공개 기록을 `~/tmps/ThinkMesh/phase0c-private/`로 옮겼다. 아래 명령과 경로는 실측 당시 표기다. [이동 검증](phase-1.md#private-records)
+
 - [자유 답변과 구조화 답변 비교](#phase0c-q1-2026-12-08)
 - [한국어 주장 추출과 정렬](#phase0c-q2-2026-12-08)
 - [Dual 파이프라인 시범 실행](#phase0c-pipeline-pilot-2026-12-08)

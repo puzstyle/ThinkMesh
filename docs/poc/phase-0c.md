@@ -61,7 +61,7 @@
 
 **결과 코드.** 시간 초과, 한도·속도 제한, 인증 오류, 허용 밖 도구, 격리 실패, 출력 과다, Provider 오류, envelope·스트림 이상, 잔존 프로세스, 프롬프트 과대는 그 자리에서 일괄 실행을 멈춘다. INVALID_JSON·SCHEMA_MISMATCH·EMPTY_OUTPUT은 측정 결과로 기록하고 계속한다.
 
-**기록 위치.** 원본 출력과 판정은 `~/phase0c-private/`(Git 밖)에 남는다. 블라인드 채점지는 `sessions/phase0c-sheets/`(Git 제외)에 만들고, 순서를 푸는 키는 비공개 폴더에만 둔다.
+**기록 위치.** 원본 출력과 판정은 `~/tmps/ThinkMesh/phase0c-private/`(Git 밖)에 남는다. 블라인드 채점지는 `sessions/phase0c-sheets/`(Git 제외)에 만들고, 순서를 푸는 키는 비공개 폴더에만 둔다.
 
 **파이프라인(마스터 §10 축소판).** 한 문항에 최대 7회 호출한다.
 
@@ -133,7 +133,7 @@
 
 ## 4단계: Q-1 블라인드 채점지
 
-채점지는 `sessions/phase0c-sheets/q1.md`(Git 제외)에 있다. 20쌍의 X/Y 순서는 무작위이고, 조건과 Provider는 적혀 있지 않다. 순서 키는 `~/phase0c-private/sheets/q1-key.json`에만 있다. 쌍마다 "X가 명백히 나쁨 / Y가 명백히 나쁨 / 비슷함" 중 하나를 고른다. 채점은 사용자 결정으로 AI 교차 채점으로 바꿨다(아래 "4·8단계: AI 교차 채점" 절).
+채점지는 `sessions/phase0c-sheets/q1.md`(Git 제외)에 있다. 20쌍의 X/Y 순서는 무작위이고, 조건과 Provider는 적혀 있지 않다. 순서 키는 `~/tmps/ThinkMesh/phase0c-private/sheets/q1-key.json`에만 있다. 쌍마다 "X가 명백히 나쁨 / Y가 명백히 나쁨 / 비슷함" 중 하나를 고른다. 채점은 사용자 결정으로 AI 교차 채점으로 바꿨다(아래 "4·8단계: AI 교차 채점" 절).
 
 Q06·Q10은 질문 주제가 Claude·ChatGPT 구독이라 답변에 제품 이름이 나온다. 응답자를 밝히는 문장은 없었다.
 
@@ -209,7 +209,7 @@ Q06·Q10은 질문 주제가 Claude·ChatGPT 구독이라 답변에 제품 이�
 
 ## 8단계: 가치 비교 채점지
 
-채점지는 `sessions/phase0c-sheets/value.md`(Git 제외)다. 10문항마다 답변 3개를 무작위 순서로 담았다. 순서 키는 `~/phase0c-private/sheets/value-key.json`에만 있다. 답변마다 0·1·2점을 매긴다. 2점은 필수 요점을 모두 담고 치명 오류가 없는 경우, 1점은 치명 오류는 없지만 필수 요점 일부가 빠진 경우, 0점은 치명 오류가 있거나 질문에 실질적으로 답하지 않은 경우다.
+채점지는 `sessions/phase0c-sheets/value.md`(Git 제외)다. 10문항마다 답변 3개를 무작위 순서로 담았다. 순서 키는 `~/tmps/ThinkMesh/phase0c-private/sheets/value-key.json`에만 있다. 답변마다 0·1·2점을 매긴다. 2점은 필수 요점을 모두 담고 치명 오류가 없는 경우, 1점은 치명 오류는 없지만 필수 요점 일부가 빠진 경우, 0점은 치명 오류가 있거나 질문에 실질적으로 답하지 않은 경우다.
 
 **블라인드 한계**
 
@@ -329,7 +329,7 @@ Q06·Q10은 질문 주제가 Claude·ChatGPT 구독이라 답변에 제품 이�
   - 평가 데이터: `evaluation/phase0c/`(questions.json·q2_items.json, registered, REVIEW.md)
   - 코드: `tools/phase0c/`(data·claims·schemas·prompts·cli·pipeline·score·run·errors), `tests/phase0c/`(단위·리허설·가짜 CLI), `tools/phase0b/sandbox_probe.py`(namespace 감시기 경합 수정)
   - 문서: 이 기록과 실행 기록 5개, 진행표·결정 로그·추적표·위험 목록, README
-  - Git 밖: `~/phase0c-private/`(원본 출력·키·채점 결과), `sessions/phase0c-sheets/`(채점지, Git 제외)
+  - Git 밖: `~/tmps/ThinkMesh/phase0c-private/`(원본 출력·키·채점 결과), `sessions/phase0c-sheets/`(채점지, Git 제외)
 - **미실행·한계**
   - 채점은 사람이 아니라 두 AI가 했다. 자기 답변 선호와 순서 편향을 배제하지 못한다. B의 "명백히 나쁨" 5건 중 4건이 먼저 본 답변이었다.
   - 문항은 10개이고 조건마다 1회씩이다. 0·1·2 척도는 천장 효과가 크다. 이 결과는 방향을 보여 줄 뿐 통계적 차이는 아니다.

@@ -1,5 +1,10 @@
-"""Location for Git-ignored test workspaces in this checkout."""
+"""Locations for Git-ignored test workspaces and private CLI records."""
 from pathlib import Path
+
+
+def private_records_root():
+    """Return the shared private record location without creating directories during checks."""
+    return Path.home() / "tmps" / "ThinkMesh"
 
 
 def sessions_dir():

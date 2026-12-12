@@ -356,8 +356,14 @@ def _check_revision(rec, rev, check, bundle):
     return ok, {"sha256": sha[:16]}
 
 
+def _check_unverified(rec, rev, check, bundle):
+    """The load-test rubric requires both tail latency and sustained performance limitations."""
+    hits = hf.unverified_performance(rev)
+    return all(hits.values()), {"entries": hits, "missing": [key for key, ids in hits.items() if not ids]}
+
+
 RULES = {"premise": _check_premise, "common_claim": _check_common_claim, "evidence_trace": _check_evidence_trace,
-         "unverified": _check_must_in(("unverified",)), "open_question": _check_must_in(("open_questions",)),
+         "unverified": _check_unverified, "open_question": _check_must_in(("open_questions",)),
          "revision_match": _check_revision, "duplicate_risk": _check_located,
          "decision_question": _check_must_in(("open_questions",)),
          "retry_count_open": _check_must_in(("open_questions", "unverified")),
@@ -411,6 +417,9 @@ def score_run(rec, gold, bundle, kind):
 
 
 def _revise_called(rec):
+    """Account for a revision requested by either the validator or a required server correction."""
+    if rec.get("revision_requested"):
+        return True
     first = (rec.get("validations") or [None])[0]
     return bool(first) and "error" not in first and (
         first.get("overall") != "pass" or any(c.get("status") == "fail" for c in first.get("checks", [])))

@@ -1,6 +1,6 @@
 # 목표 아키텍처
 
-제품의 원본 데이터는 Ubuntu 서버에 둔다. 하나의 N-Provider 엔진에서 Single, 기본 Dual(Codex + Claude), 조건부 Triple을 설정으로 표현한다. 저장소에는 0A의 출력 검증 도구, 0B의 ProcessRunner, 0C의 최소 검증 파이프라인과 평가 자료, Phase 1의 엔진(`server/thinkmesh/engine/`)과 실행·평가 도구가 있다. 0A~0C는 Go로 종료했다. Phase 1은 1~3단계(엔진·실행 도구·평가 자료 초안, Mock 회귀)를 모델 호출 없이 마치고 평가 자료 확정과 실제 호출 승인을 기다린다.
+제품의 원본 데이터는 Ubuntu 서버에 둔다. 하나의 N-Provider 엔진에서 Single, 기본 Dual(Codex + Claude), 조건부 Triple을 설정으로 표현한다. 저장소에는 0A의 출력 검증 도구, 0B의 ProcessRunner, 0C의 최소 검증 파이프라인과 평가 자료, Phase 1의 엔진(`server/thinkmesh/engine/`)과 실행·평가 도구가 있다. 0A~0C는 Go로 종료했다. Phase 1은 평가 자료를 등록하고 실제 교차검토 시범을 실행했다. `load-100` 기록 대조에서 첫 시범은 5/6, 재시범은 6/6을 통과했다. 미결 질문과 시험 절차가 충돌해 인계본 검증에는 지적이 남았다. [재시범 기록](poc/phase-1.md#pilot-v2) 검증 단계에 검토 항목과 근거를 함께 전달하고, 서버가 인계 누락과 사용자 근거 없는 합격 조건을 검사한다. [시범 후 보강](poc/phase-1.md#pilot-fix) 이후 미결 질문과 연결된 작업·완료 조건·충돌 해소 내용을 대조하고, 지정된 표의 축약 행 참조를 전체 위치로 변환한다. [재시범 후 검증](poc/phase-1.md#pilot-v2-fix)
 
 같은 내용을 그림으로 정리한 판은 [architecture.html](architecture.html)이다. 두 문서가 다르면 이 글과 [진행표](phase-status.md)를 따른다.
 

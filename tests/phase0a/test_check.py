@@ -110,6 +110,7 @@ class Phase0A(unittest.TestCase):
         self.assertIn(b"approval", cli.stderr)
 
     def test_puzzle_uses_dedicated_profiles_for_both_clis(self):
+        """Keep pilot records under ThinkMesh and profile state in the dedicated login directory."""
         bins = self.root / "bin"
         bins.mkdir()
         identity = bins / "id"
@@ -134,4 +135,7 @@ class Phase0A(unittest.TestCase):
                 command = (self.root / "observed").read_text().splitlines()
                 self.assertEqual(command[:2], ["puzzle", str(profile)])
                 self.assertIn("status", command[2:])
-                self.assertFalse((self.root / "phase0a-private" / provider / "schema/01").exists())
+                series = self.root / "tmps/ThinkMesh/phase0a-private" / provider / "schema"
+                self.assertTrue(series.is_dir())
+                self.assertFalse((series / "01").exists())
+                self.assertFalse((self.root / "phase0a-private").exists())

@@ -103,6 +103,20 @@ class BundleTest(CaseTest):
 
 
 class ComputeAndQuoteTest(CaseTest):
+    def test_row_shorthand_is_local_to_the_named_table(self):
+        """Resolve only unambiguous row addresses and keep evidence keys canonical."""
+        tables = self.case(extra_files={"second.csv": "시험ID,초당_요청\nT2,999\n"}).tables
+        spec = {"file": "load.csv", "op": "value", "column": "초당_요청", "rows": ["R2", "load.csv:R2"],
+                "where": [{"column": "동시_사용자", "cmp": "eq", "value": "100"}]}
+        got = compute.compute(tables, spec)
+        self.assertEqual(got, compute.compute(tables, dict(spec, rows=["load.csv:R2"])))
+        self.assertEqual((got["value"], got["rows_used"]), ("45", ["load.csv:R2"]))
+        self.assertEqual(spec["rows"], ["R2", "load.csv:R2"])
+        self.assertFalse(compute.compute(tables, dict(spec, rows=["R1"]))["ok"])
+        for invalid in ("second.csv:R1", "R0", "R01", "R999", "T2", "r2", " R2", "R2\n"):
+            error = compute.compute(tables, dict(spec, rows=["R2", invalid]))["error"]
+            self.assertIn("unknown rows", error, invalid)
+
     def test_table_computations(self):
         tables = self.case().tables
         c = lambda **s: compute.compute(tables, {"file": "load.csv", "rows": [], "where": [], **s})
@@ -133,6 +147,135 @@ class SchemaTest(unittest.TestCase):
 
 
 class PipelineTest(CaseTest):
+    def test_open_choices_cannot_be_mandatory_in_linked_fields(self):
+        """Check linked procedures, deliverables and resolutions without combining unrelated questions."""
+        rec, _ = self.run_case()
+        bundle = self.case()
+        rev = rec["revisions"][0]
+        q = rev["open_questions"][0]
+        q.update(question="개선 전후 같은 시나리오로 시험하고 비교표를 제출할까요?",
+                 finding_ids=["A-F1"], options=[{"choice": s, "impact": "비용 변화"}
+                                               for s in ("전후 비교표 제출", "비교표 생략")])
+        ac = rev["done_criteria"][0]
+        ac["procedure"] = "개선 전과 같은 시나리오로 개선 후 시험을 한다. 비교표는 선택 시 제출한다."
+        rev["tasks"][0]["outputs"] = ["전후 비교표"]
+        rev["tasks"][0]["deliverables"] = ["선택 시 전후 비교표"]
+        rev["resolved_conflicts"] = [{"id": "RC8", "finding_ids": ["A-F1"], "sources": ["draft:L5"],
+                                      "evidence_ids": [], "resolution": "전송률과 성공 처리량을 따로 계측해 기록한다."}]
+        rev["open_questions"].append(dict(q, id="Q8", question="전송률과 성공 처리량도 필수 기록 항목에 넣을까요?",
+                                          options=[{"choice": s, "impact": "계측 변화"} for s in ("포함", "제외")]))
+
+        def conflicts():
+            """Return the question and the precise target of each mandatory correction."""
+            found = handoff.server_findings(rev, bundle, {}, [], {}, ev.Pool(bundle))
+            return {(f["question_id"], f["target_id"], f["field"]) for f in found
+                    if f["code"] == "OPEN_DECISION_CONFLICT"}
+
+        self.assertEqual(conflicts(), {("Q1", "AC1", "procedure"), ("Q1", "T1", "outputs"),
+                                       ("Q8", "RC8", "resolution")})
+        rev["resolved_conflicts"][0]["finding_ids"] = ["B-F2"]
+        q["blocked_tasks"] = ["T2"]
+        self.assertFalse(conflicts())
+        q["blocked_tasks"] = ["T1"]
+        rev["tasks"][0]["outputs"] = ["전후 비교표(결정 후 확정)"]
+        ac["procedure"] = "사용자가 선택하면 개선 전과 같은 시나리오로 개선 후 시험을 한다."
+        rev["resolved_conflicts"][0].update(finding_ids=["A-F1"], resolution="전송률과 성공 처리량의 기록 여부는 보류한다.")
+        self.assertFalse(conflicts())
+
+    def test_open_choice_respects_conditions_and_cited_user_choice(self):
+        """Do not block a deferred action or a verbatim instruction the user actually selected."""
+        rec, _ = self.run_case()
+        rev = rec["revisions"][0]
+        bundle = self.case(decisions=[{"id": "UD1", "question": "로컬 캐시 사용을 의무화한다.",
+                                       "choice": "분산 캐시 사용을 의무화한다."}])
+        rev["open_questions"][0].update(question="어떤 캐시를 쓸까요?",
+                                        options=[{"choice": s, "impact": "비용 변화"}
+                                                 for s in ("로컬 캐시 사용", "분산 캐시 사용")])
+        for procedure, conflict in (
+            ("로컬 캐시 사용을 의무화한다.", True),
+            ("분산 캐시 사용을 의무화한다.", False),
+            ("로컬 캐시 사용을 검토한다.", False),
+            ("로컬 캐시 사용을 선택한 경우에만 적용한다.", False),
+            ("로컬 캐시 사용 또는 분산 캐시 사용 중 하나를 적용한다.", False),
+        ):
+            rev["done_criteria"][0].update(procedure=procedure, sources=["UD1"])
+            found = handoff.server_findings(rev, bundle, {}, [], {}, ev.Pool(bundle))
+            self.assertEqual(any(f["code"] == "OPEN_DECISION_CONFLICT" for f in found), conflict, procedure)
+
+    def test_decision_conflict_forces_one_correction_even_if_validator_passes(self):
+        """An unresolved option must not get a validated status or an extra correction round."""
+        caller = MockCaller()
+
+        async def choose_early(stage, *args):
+            """Turn one open option into a required step in both mock revisions."""
+            result = await caller(stage, *args)
+            if stage in ("synth", "revise"):
+                rev = result["payload"]
+                rev["open_questions"][0]["options"][0]["choice"] = "로컬 캐시 사용"
+                rev["done_criteria"][0]["procedure"] = "로컬 캐시 사용을 의무화한다."
+            return result
+
+        rec = go(pipeline.run_case(self.case(), plan(), choose_early, DATE, 1, "교차검토"))
+        self.assertEqual((rec["status"], rec["calls"]), ("COMPLETED_WITH_ISSUES", 9))
+        self.assertIn("OPEN_DECISION_CONFLICT", caller.log[-2]["prompt"])
+
+    def test_proposal_alone_does_not_disclose_a_partial_verdict(self):
+        """Keep unresolved high-priority evidence explicit even when a proposal cites it."""
+        rec, _ = self.run_case()
+        bundle = self.case()
+        rev = rec["revisions"][0]
+        rev["unverified"] = []
+        rev["proposals"][0]["finding_ids"] = ["A-C1"]
+        found = handoff.server_findings(rev, bundle, rec["items"], [], {"A-C1": {"verdict": "PARTIAL"}},
+                                        ev.Pool(bundle))
+        self.assertIn("UNVERIFIED_HIDDEN", {row["code"] for row in found})
+
+    def test_supported_gap_in_review_must_reach_unverified(self):
+        """A supported observation about missing data must survive synthesis and revision."""
+        bundle = self.case()
+        rec, _ = self.run_case()
+        rev = rec["revisions"][0]
+        claim = {"kind": "claim", "importance": "high", "claim_text": "측정표에는 응답시간 백분위 열이 없다."}
+        items = {"A-C1": claim}
+        verdicts = {"A-C1": {"verdict": "SUPPORTED"}}
+        rev["unverified"] = [{"id": "U4", "text": "DB 연결 최대 20개가 미확인이다.",
+                              "reason": "", "item_ids": ["A-C1"], "refs": []}]
+        found = handoff.server_findings(rev, bundle, items, [], verdicts, ev.Pool(bundle))
+        self.assertIn("PERFORMANCE_GAP_MISSING", {row["code"] for row in found})
+        rev["unverified"][0]["text"] = "평균만 있어 p95 응답시간은 미확인이다."
+        found = handoff.server_findings(rev, bundle, items, [], verdicts, ev.Pool(bundle))
+        self.assertNotIn("PERFORMANCE_GAP_MISSING", {row["code"] for row in found})
+
+    def test_criteria_need_user_authority_for_new_pass_conditions(self):
+        """An open threshold value cannot authorize a new mandatory acceptance policy."""
+        rec, _ = self.run_case()
+        rev = rec["revisions"][0]
+        criterion = rev["done_criteria"][0]
+        bundle = self.case(decisions=[{"id": "UD1", "question": "상한을 300ms로 할까요?", "choice": "500ms 이하"}])
+        for expected, sources, flagged in (
+            ("세션 유실로 인한 실패가 없다.", ["draft:L5"], True),
+            ("세션 유실 0건", [], True),
+            ("응답시간 상한(결정 후 확정)과 오류율 상한(결정 후 확정)을 모두 만족한다.", ["draft:L5"], True),
+            ("평균 응답시간 300ms 이하", ["UD1"], True),
+            ("평균 응답시간 500ms 이하", ["UD1"], False),
+            ("평균 응답시간 500ms 이하", ["draft:L5"], True),
+            ("응답시간과 오류율을 기록한다. 합격 조건은 사용자 결정 후 확정한다.", [], False),
+        ):
+            criterion.update(expected=expected, sources=sources)
+            found = handoff.server_findings(rev, bundle, {}, [], {}, ev.Pool(bundle))
+            self.assertEqual(any(f["code"] == "UNSOURCED_CRITERION" for f in found), flagged, expected)
+
+    def test_validator_can_compare_review_items_and_original_evidence(self):
+        """Both validation passes receive the review and the server's supporting excerpts."""
+        rec, caller = self.run_case("fail_once")
+        validations = [c["prompt"] for c in caller.log if c["stage"] == "validate"]
+        self.assertEqual(len(validations), 2)
+        for prompt in validations:
+            self.assertIn("<review_items>", prompt)
+            self.assertIn(next(i["claim_text"] for i in rec["items"].values() if i["kind"] == "claim"), prompt)
+            self.assertIn("<evidence>", prompt)
+            self.assertIn(next(e["text"] for e in rec["evidence"].values() if e["kind"] == "PARSER_OUTPUT"), prompt)
+
     def test_dual_happy_path_records_one_revision_everywhere(self):
         rec, caller = self.run_case()
         self.assertEqual(rec["status"], "VALIDATED")

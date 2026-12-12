@@ -37,6 +37,7 @@ def _matches(values, cond):
 
 
 def describe(spec):
+    """Render the calculation and its row filters as an evidence key."""
     where = " AND ".join(f"{c['column']} {c['cmp']} {c['value']}" for c in spec.get("where", []))
     rows = ",".join(spec.get("rows", [])) or "all rows"
     return f"{spec['op']}({spec['file']}.{spec['column']}; {rows}{'; ' + where if where else ''})"
@@ -44,8 +45,11 @@ def describe(spec):
 
 def compute(tables, spec):
     """Run one data check against the bundle's tables. Never raises for a bad spec; reports it."""
-    out = {"spec": spec, "expr": describe(spec), "ok": False, "value": None, "rows_used": [], "error": None}
     table = tables.get(spec.get("file"))
+    if table is not None and spec.get("rows"):
+        refs = (f"{table.name}:{ref}" if re.fullmatch(r"R[1-9][0-9]*", ref) else ref for ref in spec["rows"])
+        spec = dict(spec, rows=list(dict.fromkeys(refs)))
+    out = {"spec": spec, "expr": describe(spec), "ok": False, "value": None, "rows_used": [], "error": None}
     if table is None:
         out["error"] = f"no table named {spec.get('file')!r}"
         return out

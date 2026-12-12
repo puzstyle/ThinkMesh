@@ -6,7 +6,7 @@ What Phase 1 adds to the Phase 0C executor:
     it with the prompt argument "-", Claude when no prompt argument is given;
   - a prompt over 1,048,576 characters (the Codex input cap from Phase 0B) is refused before the call;
   - an idle timeout for output modes that stream events (the Claude write/delete re-check);
-  - records go to ~/phase1-private/.
+  - records go to ~/tmps/ThinkMesh/phase1-private/.
 
 Every call is watched from the host: if the sandbox could see the repository (AGENTS.md, the answer
 keys under evaluation/), the other provider's profile or the private records, the call is
@@ -28,7 +28,7 @@ if str(ROOT / "tools" / "phase0c") not in sys.path:
 import cli as base  # noqa: E402  (Phase 0C executor: profiles, layout, envelope parsing)
 import real_probe  # noqa: E402
 import sandbox_probe  # noqa: E402
-from session_workspace import sessions_dir  # noqa: E402
+from session_workspace import private_records_root, sessions_dir  # noqa: E402
 from thinkmesh.common.process import RunStatus  # noqa: E402
 import check  # noqa: E402
 
@@ -45,7 +45,7 @@ MiB = 1024 * 1024
 def real_ctx():
     """The target-host context: puzzle's ThinkMesh profiles and the official CLIs on PATH."""
     home = Path.home()
-    return base.Ctx(repo=ROOT, home=home, private_root=home / "phase1-private", sessions=sessions_dir(),
+    return base.Ctx(repo=ROOT, home=home, private_root=private_records_root() / "phase1-private", sessions=sessions_dir(),
                     binaries={p: shutil.which(p) for p in PROVIDERS},
                     profiles={p: home / ".local/share/thinkmesh/providers" / p for p in PROVIDERS},
                     preflight=sandbox_probe.sandbox_preflight,

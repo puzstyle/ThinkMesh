@@ -2,7 +2,7 @@
 
 `python3 tools/phase1/run.py review`가 계획과 사례 파일로 생성한다. 검토 의견은 [검토 메모](review-notes.md)에서 수정한 뒤 다시 생성한다.
 
-- 상태 `draft` · 사례 파일 전체 SHA-256 `b374d25c47def154e31319249b4ac2fcebb0d61579cc58859e8582215520ae62`
+- 상태 `registered` · 사례 파일 전체 SHA-256 `b374d25c47def154e31319249b4ac2fcebb0d61579cc58859e8582215520ae62`
 - 계획 내용 SHA-256 `97f070b75449baf3d85a8c815209637a6fe7996ac79ce4f9a343d65b2caad0db` (plan.json에서 등록 칸 세 개를 뺀 내용)
 
 상태가 `draft`인 동안 실제 호출 명령은 실행을 거부한다. 사용자가 확정하면 `status`를 `registered`로 바꾸고, `registered_cases_sha256`에 위 사례 파일 해시를, `registered_plan_sha256`에 위 계획 내용 해시를 기록한다. 그 뒤 사례 파일이나 계획 내용(조건, 비교, 합격선, 호출 상한 등)이 하나라도 바뀌면 실제 호출을 다시 거부한다. 채점은 각 묶음이 실행될 때 기록한 두 해시를 지금 값과 대조하고, 다르면 모든 판정을 보류한다.

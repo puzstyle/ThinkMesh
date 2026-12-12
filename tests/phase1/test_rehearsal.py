@@ -157,7 +157,9 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(list((ctx.sessions).glob("phase1-bigcase-*")), [])
 
     def test_write_delete_probe(self):
+        """Observe the sandbox even when the fake CLI rejects a write immediately."""
         ok = go(run.carry_write_delete(self.ctx("wd-ok"), 1))
+        self.assertEqual(ok["result"]["namespace"], "PASS")
         self.assertEqual((ok["verdict"], ok["result"]["ended_by"]), ("PASS", "completed"))
         silent = self.ctx("wd-silent", "silent")
         out = go(run.carry_write_delete(silent, 1, idle_s=2))

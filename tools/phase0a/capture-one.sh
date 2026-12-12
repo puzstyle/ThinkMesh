@@ -29,7 +29,7 @@ profile="$HOME/.local/share/thinkmesh/providers/$provider"
 [[ -d $profile ]] || { echo 'Target profile is missing.' >&2; exit 2; }
 umask 077
 # Keep private captures out of the checkout and out of the agent working directory.
-series="$HOME/phase0a-private/$provider/$study"
+series="$HOME/tmps/ThinkMesh/phase0a-private/$provider/$study"
 mkdir -p -- "$series"
 sessions=$(cd -- "$script_dir/../.." && pwd)/sessions
 mkdir -p -- "$sessions"

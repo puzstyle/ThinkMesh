@@ -84,7 +84,7 @@
 - Phase 1 참고 사항:
   - 모델의 자기보고(도구를 썼다는 서술)는 근거로 삼지 않고, Runner가 본 이벤트와 디스크 상태로 판정한다.
   - Claude 결과 이벤트에 사용량 한도 이벤트(`rate_limit_event`)와 인증 만료 시각 필드(`credential_expires_at`)가 있다. 값은 열지 않았다. 사용량 표시와 로그인 만료 안내에 쓸 수 있는지 Phase 1에서 확인한다.
-- 원본 출력은 대상의 `~/phase0b-private/<provider>/<study>/NN/`에만 있다(Git 제외). 명령과 요약은 [실제 탐침 기록](phase-0b-evidence.md#phase0b-real-2026-11-29)에 있다.
+- 원본 출력은 대상의 `~/tmps/ThinkMesh/phase0b-private/<provider>/<study>/NN/`에만 있다(Git 제외). 명령과 요약은 [실제 탐침 기록](phase-0b-evidence.md#phase0b-real-2026-11-29)에 있다.
 
 ## 웹 검색만 허용한 Q&A (2026-11-29)
 

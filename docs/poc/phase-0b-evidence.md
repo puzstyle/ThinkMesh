@@ -1,5 +1,7 @@
 # Phase 0B 실측 기록
 
+> 2026-12-12에 비공개 기록을 `~/tmps/ThinkMesh/phase0b-private/`로 옮겼다. 아래 명령과 경로는 실측 당시 표기다. [이동 검증](phase-1.md#private-records)
+
 - [프로세스 종료와 회수](#phase0b-runner-2026-11-29)
 - [실제 CLI 도구 제한과 동시 실행](#phase0b-real-2026-11-29)
 - [웹 검색 허용과 도구 제한](#phase0b-websearch-2026-11-29)

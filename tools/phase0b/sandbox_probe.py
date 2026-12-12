@@ -25,6 +25,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from session_workspace import private_records_root  # noqa: E402
 from thinkmesh.common.process import RunSpec, RunStatus, run  # noqa: E402
 
 OTHER = {"claude": "codex", "codex": "claude"}
@@ -99,7 +101,8 @@ def watch_lists(provider, lay, profile, workspace, repo):
     """Paths that must be absent or present inside the sandbox; hidden ones must exist on the host."""
     home = Path.home()
     real = [home / ".local/share/thinkmesh/providers" / OTHER[provider], home / ".claude", home / ".claude.json",
-            home / ".codex", home / ".ssh", home / "phase0b-private", repo / "AGENTS.md", repo / ".git"]
+            home / ".codex", home / ".ssh", private_records_root() / "phase0b-private",
+            repo / "AGENTS.md", repo / ".git"]
     others = sorted(p for p in workspace.parent.iterdir()
                     if p != workspace and p not in Path(profile).parents)[:3]
     candidates = [*lay["hidden"].values(), *real, *others]

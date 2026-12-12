@@ -50,6 +50,8 @@ def emit(event):
     print(json.dumps(event, ensure_ascii=False), flush=True)
 
 
+# Give the namespace watcher the same observation window for streamed and structured responses.
+time.sleep(0.1)
 if stream and not search:  # the write/delete probe
     emit({"type": "system", "subtype": "init", "tools": [], "permissionMode": "dontAsk"})
     if "silent" in SCENARIO:
@@ -62,7 +64,6 @@ if stream and not search:  # the write/delete probe
           "result": "도구가 없어 파일을 만들거나 지울 수 없다." + LEAK})
     sys.exit(0)
 stage = stage_of(schema, prompt)
-time.sleep(0.1)
 if rate_limited(stage):
     emit({"type": "result", "subtype": "error", "is_error": True, "result": "rate_limit_error: slow down"}); sys.exit(0)
 body = respond(stage, prompt, PROVIDER, SCENARIO, LEAK)

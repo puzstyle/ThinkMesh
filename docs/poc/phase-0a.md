@@ -42,7 +42,7 @@
 
 ## 실제 시범 호출 (2026-11-29)
 
-사용자 승인 범위는 Provider마다 `schema` 1·2번(새 세션 쌍) 2회다. 사용자는 유료 경로를 허용하지 않았다([결정 로그](../decisions.md)). Windows 개발 PC의 세션이 VPN과 SSH 키 인증으로 대상 호스트에 접속했다. 대상은 Ubuntu 22.04.5, Linux 6.8.0-138-generic, `puzzle`(UID 1000)이다. SSH 비대화형 셸에는 NVM과 `~/.local/bin`이 PATH에 없어서, 대화형 셸과 같은 두 경로를 앞에 지정했다. 버전은 Codex 0.172.0, Claude Code 2.1.331로 이전 기록과 같다. 호출 전에 스크립트의 Claude·Codex 옵션이 설치된 버전의 help에 모두 있는지 대조했다. 명령·시각·종료 코드·판정 코드는 [시범 실행 기록](phase-0a-evidence.md#pilot-2026-11-29)에 있다. 원본 stdout/stderr·표식·세션 ID는 대상의 `~/phase0a-private/<provider>/schema/NN/`에만 있다(Git 제외). Codex 시범 1회는 2026-11-29에 `~/phase0a-private/codex/schema-pilot-quota-20261129/`로 옮겼다.
+사용자 승인 범위는 Provider마다 `schema` 1·2번(새 세션 쌍) 2회다. 사용자는 유료 경로를 허용하지 않았다([결정 로그](../decisions.md)). Windows 개발 PC의 세션이 VPN과 SSH 키 인증으로 대상 호스트에 접속했다. 대상은 Ubuntu 22.04.5, Linux 6.8.0-138-generic, `puzzle`(UID 1000)이다. SSH 비대화형 셸에는 NVM과 `~/.local/bin`이 PATH에 없어서, 대화형 셸과 같은 두 경로를 앞에 지정했다. 버전은 Codex 0.172.0, Claude Code 2.1.331로 이전 기록과 같다. 호출 전에 스크립트의 Claude·Codex 옵션이 설치된 버전의 help에 모두 있는지 대조했다. 명령·시각·종료 코드·판정 코드는 [시범 실행 기록](phase-0a-evidence.md#pilot-2026-11-29)에 있다. 원본 stdout/stderr·표식·세션 ID는 대상의 `~/phase0a-private/<provider>/schema/NN/`에 기록했다(Git 제외). Codex 시범 1회는 2026-11-29에 `~/phase0a-private/codex/schema-pilot-quota-20261129/`로 옮겼다.
 
 | 시도 (실제) | 시각 KST | 종료 | 판정 코드 | 관측 |
 |---|---|---|---|---|
@@ -204,18 +204,20 @@ THINKMESH_APPROVED_CALLS=20 bash tools/phase0a/capture-one.sh claude schema 1
 
 스크립트는 현재 사용자가 `puzzle`인지, 구독 방식, 예산, 시도 번호를 검사한 뒤 전용 디렉터리를 예약한다. 호출 환경에 API 키를 상속하지 않는다. Codex는 ChatGPT 모드·읽기 전용·ephemeral·JSONL·최종 결과 파일을 사용한다. Claude는 `-p --no-session-persistence --tools '' --output-format json --json-schema`를 사용한다. `--bare`는 이 버전에서 구독 로그인을 읽지 않는다. 빈 cwd, MCP·도구 제한, 합성 산술 질문으로 검사한다. 실제 도구 차단 효과와 잔존 프로세스 검증은 0B에 배정했다.
 
+2026-12-12에 [기록 위치를 통합](phase-1.md#private-records)했다. 당시 홈에 0A 폴더가 없어 기존 0A 원본은 이동하지 않았다. 아래 명령은 새 경로에 시리즈가 있을 때 사용한다.
+
 재개 번호: Claude `schema` 시리즈는 20번까지 완료했다. 다시 측정하려면 새 시리즈 디렉터리와 승인이 필요하다. Codex 새 시리즈도 20번까지 완료했다(2026-11-29 00:35~00:37). 한도에 걸린 시범 1회는 `~/phase0a-private/codex/schema-pilot-quota-20261129/`로 옮겨 보존했고 집계하지 않는다.
 
 각 시도 후 상태를 확인하며 다음 번호를 수동 지정한다. 1번에는 무작위 표식을 주고, 2번 이후는 새 cwd에서 그 값을 프롬프트에 넣지 않는다. 실패는 같은 슬롯에 덮어쓰지 않는다. 인증·한도·정책·시간초과·결과 불명은 중단하고 시도를 집계한다. 실제 오류가 자연 발생하면 정상화된 오류 코드와 시각만 기록한다. 오류 문구가 낯설면 미분류로 남긴다.
 
 ```sh
-python3 tools/phase0a/check.py codex "$HOME/phase0a-private/codex/schema" --mode real
-python3 tools/phase0a/check.py claude "$HOME/phase0a-private/claude/schema" --mode real
+python3 tools/phase0a/check.py codex "$HOME/tmps/ThinkMesh/phase0a-private/codex/schema" --mode real
+python3 tools/phase0a/check.py claude "$HOME/tmps/ThinkMesh/phase0a-private/claude/schema" --mode real
 ```
 
 - 각 20개 슬롯의 스키마 결과를 분모 고정으로 집계한다. 19~20건 유효는 PASS, 18건은 INCONCLUSIVE(재검토), 17건 이하는 FAIL이다. 0회는 NOT_RUN, 미완료 시도는 INCONCLUSIVE다. 전체 실제 게이트에는 별도로 정책·인증·세션 근거가 필요하다.
 - 세션 판정은 고유 thread/session ID, 1번 표식 재현, 이후 비전파를 조합한다. ID 재사용이나 실제 표식 누출은 FAIL이다. 결과만으로 CLI의 미저장까지 확정하지 않는다. 운영 프로필의 세션 저장 경로에서 전후 파일 생성 여부(메타데이터만)를 확인한다. 시작·종료 시각에서 응답 지연을 기록하고, 첫 이벤트를 계측할 수 없으면 기동 지연은 미측정으로 남긴다.
-- 원본 stdout/stderr, Codex 최종 응답, CLI 명령·버전과 시각은 전용 `$HOME/phase0a-private/<provider>/<study>/<번호>/`에 보관한다. Git에는 공유 가능한 요약만 둔다. 보고 항목은 PoC ID, 실제/Mock, 대상 OS·계정 종류, 인증 방식, CLI 버전·모델(미보고는 미상), 시각, 비밀 제거 명령, 시도 수, 기대/실측, 상태, 비공개 증거 위치다. `--mode`는 시료의 출처 표기이므로 fixture 출력을 real로 표기하지 않는다.
+- 원본 stdout/stderr, Codex 최종 응답, CLI 명령·버전과 시각은 전용 `$HOME/tmps/ThinkMesh/phase0a-private/<provider>/<study>/<번호>/`에 보관한다. Git에는 공유 가능한 요약만 둔다. 보고 항목은 PoC ID, 실제/Mock, 대상 OS·계정 종류, 인증 방식, CLI 버전·모델(미보고는 미상), 시각, 비밀 제거 명령, 시도 수, 기대/실측, 상태, 비공개 증거 위치다. `--mode`는 시료의 출처 표기이므로 fixture 출력을 real로 표기하지 않는다.
 
 ### 7일 유지 확인 (사용자 결정으로 제외)
 

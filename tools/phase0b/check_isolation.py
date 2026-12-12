@@ -30,10 +30,10 @@ def measure():
     """Build private controls and run visibility and CLI version checks without a real profile or network."""
     os.umask(0o077)
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from session_workspace import sessions_dir
+    from session_workspace import private_records_root, sessions_dir
 
-    private = Path.home() / "phase0b-private"
-    private.mkdir(exist_ok=True)
+    private = private_records_root() / "phase0b-private"
+    private.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="bwrap-fixtures-", dir=sessions_dir()))
     evidence = private / root.name
     evidence.mkdir()

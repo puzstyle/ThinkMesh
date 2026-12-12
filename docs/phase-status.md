@@ -1,6 +1,6 @@
 # 개발 진행 상태
 
-**2026-12-12 KST · Phase 0A·0B·0C 완료(Go) · Phase 1 1~3단계 완료(모델 호출 0회) · 사용자 검토 네 차례 반영 · 평가 자료 확정(등록 칸 기록은 다음 세션) · 실제 호출 승인 대기**
+**2026-12-12 KST · Phase 0A·0B·0C 완료(Go) · Phase 1 1~3단계 완료(모델 호출 0회) · 사용자 검토 네 차례 반영 · 평가 자료 등록 완료 · Ubuntu 등록 후 회귀 115/115 PASS · 실제 Codex 분할 전달 2/2 PASS · Claude 쓰기·삭제 제한 PASS · 시범 기록 대조 5/6 FAIL · 보강 후 회귀 121/121 PASS · 재시범 기록 대조 6/6 PASS · 재시범 후 회귀 126/126 PASS · 인계본 검증 지적 잔존**
 
 [Phase 1 개발 프롬프트](design/phase-1-prompt.md)에 기획 초안 교차검증부터 개발 에이전트에 전달할 프롬프트 작성까지를 정의했다. 첫 구현 대상은 로컬 Python 엔진과 평가 도구다. 상위 세션 아래에서 에이전트가 작업을 분담하고 모듈을 연동하는 개발 흐름은 후속 구상으로 기록했다.
 
@@ -89,13 +89,19 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
   - 계획 내용 해시(`registered_plan_sha256`) 고정, 실행 당시 해시와 다르면 모든 판정 보류
 - 네 번째 확인의 호출 식별자 중복도 반영했다. 비거나 겹치거나 다른 실행의 식별자가 있으면 격리·동작 판정을 보류한다.
 - 대상 서버에서 Phase 1 49/49, Runner 19/19, 0A 12/12, 0C 34/34가 통과했다. 리허설은 실제 bubblewrap + 가짜 CLI로 돌렸다. 0B에서 넘긴 두 항목도 리허설에서 기대대로 판정했다. Codex 분할 전달은 2부분, 표준입력, 끝 표식 2/2였다. Claude 쓰기·삭제 재확인은 끝남·출력 멈춤·실제 변경 세 경우를 구별했다.
-- 평가 자료가 `draft`인 동안 실제 호출 명령은 실행을 거부한다.
-- 승인받을 묶음은 이관 확인 3회, 시범 9회, 행렬 5묶음(54·54·54·54·27회, 앞의 넷은 Provider별 27회), 인계 확인 9회다.
+- 대상 Ubuntu에서 확정한 사례·계획 해시로 등록했다. 등록 전 Phase 1 50/50, 등록 후 Phase 1 50/50·0A 12/12·0C 34/34·Runner 19/19 PASS. Windows 등록 검사와 단위 시험 45/45 PASS. 등록까지 모델 호출 0회.
+- 등록 후 첫 실제 호출에서 Codex가 합성 로그 두 부분의 끝 표식을 모두 반환했다. 두 호출의 격리가 통과했고 잔존 프로세스는 0개였다. [실행 기록](poc/phase-1.md#codex-split)
+- Claude 쓰기·삭제 제한 재확인은 8.865초 만에 정상 종료했다. 파일 변경과 도구 사용은 0건이었다. 0B에서 이관한 두 항목 모두 실제 PASS다. [실행 기록](poc/phase-1.md#claude-write-delete)
+- 실제 `load-100` 시범은 9회 모두 정상 종료했고 격리도 통과했다. 자동 6/6에서 미확인 성능 오탐을 확인해 기록 대조 결과 5/6 FAIL로 판정했다. 수정본 검증에도 지적이 남았다. [시범 기록](poc/phase-1.md#pilot)
+- 채점 오탐과 인계 누락, 사용자 근거 없는 합격 조건을 보강했다. 기존 기록 재채점 5/6, Ubuntu 121/121·Windows 51/51 PASS. 추가 모델 호출 0회. [보강 기록](poc/phase-1.md#pilot-fix)
+- `pilot-v2`는 9회 모두 정상 종료했고 격리도 통과했다. 자동 5/6에서 지속 성능 설명의 미탐을 확인해 기록 대조 6/6 PASS로 판정했다. 별도 인계본 검증은 수정 후에도 10개 항목 중 8개에 지적이 남았다. [재시범 기록](poc/phase-1.md#pilot-v2)
+- [재시범 후 보강](poc/phase-1.md#pilot-v2-fix)에서 Ubuntu 126/126, Windows 56/56 PASS. 기존 시범·재시범 자동 판정이 각각 5/6과 6/6으로 수동 검토와 일치했다. 미결 선택 충돌 2건을 탐지했고 두 시범의 표 계산 10건 모두 성공했다. 추가 모델 호출 0회.
+- 남은 비교 평가와 인계 확인은 행렬 5묶음(54·54·54·54·27회, 앞의 넷은 Provider별 27회), 인계 확인 9회다.
 
 [Phase 1 기록](poc/phase-1.md) · [평가 자료 검토본](../evaluation/phase1/REVIEW.md) · [이어서 진행하기](design/phase-1-resume-prompt.md)
 
 **남은 사용자 결정:**
-- Phase 1 실제 호출 묶음별 승인(평가 자료는 2026-12-12 확정, 등록 칸 기록은 다음 세션: [이어서 진행하기](design/phase-1-resume-prompt.md))
+- 첫 비교 평가 `b1`(load-100, upload-retry) 최대 54회 승인 여부. Claude 27회와 Codex 27회로 교차검토와 단일 모델 결과를 비교한다. 묶음별 승인 상한은 [재개 지침](design/phase-1-resume-prompt.md)에 있다.
 - D-9 bubblewrap 운영 적용 여부(Phase 2 systemd·cgroup 구성과 함께 결정 가능)
 - 한·일 OCR 엔진 설치 여부(P0-ATT-3)
 - HEIC 지원 여부: 디코더를 설치할지, 지원 형식에서 뺄지(P0-ATT-2)
@@ -111,7 +117,7 @@ Antigravity는 비활성이다.
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
 | 0B | **PASS · Go** (2026-12-08. Runner 16/16, 종료 100회 두 번 잔존 0. 실제 Claude 18회·Codex 16회: 도구 차단·동시 실행·검색 허용 Q&A·Claude 50KB~2MB 읽기·Codex 500KB 본문 전달·PNG·JPEG·WebP 판독·이미지 속 지시문·로그인 상태 bubblewrap 격리 PASS, Codex 2MB 단일 입력 FAIL. 선택 항목 2개는 Phase 1 이관) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
 | 0C | **PASS · Go** (2026-12-08. 데이터 사전 등록, Mock 34/34, 실제 220회 OK·격리 220/220 PASS. Q-1 AI 교차 채점: 구조화 저하 Claude 0/10·Codex 1/10 → 동시 생성. 한국어 claim 추출 재현율·정밀도 1.0. 지시문 추종 0/6. 가치: 파이프라인 1.6·Claude 단일 1.5·Codex 단일 1.8, 우위 미확인) | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
-| 1 | **진행 중** (2026-12-12. 1~3단계 완료: 엔진·실행 도구·평가 자료 초안. 등록 전 검토 5항목, 재검토 4항목, 재검토 후 확인 2항목, 네 번째 확인 1항목 반영, 모델 호출 0회. 사용자가 평가 자료를 확정했다. 다음 세션이 등록하고 실제 호출을 묶음별로 승인받는다) | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
+| 1 | **진행 중** (2026-12-12. 1~3단계 완료: 엔진·실행 도구·평가 자료 초안. 등록 전 검토 5항목, 재검토 4항목, 재검토 후 확인 2항목, 네 번째 확인 1항목 반영, 모델 호출 0회. 확정된 평가 자료 등록 완료. 등록 후 회귀 115/115 PASS, 실제 Codex 분할 전달 2/2 PASS, Claude 쓰기·삭제 제한 PASS, 시범 9회 실행, 기록 대조 5/6 FAIL, 보강 후 회귀 121/121 PASS, 재시범 기록 대조 6/6 PASS, 재시범 후 회귀 126/126 PASS, 인계본 검증 지적 잔존) | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
 | 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
 | 3 | NOT_RUN | 공통 Flutter·Ubuntu 기초, 실제 채팅·첨부·검증·재접속 |
 | 4 | NOT_RUN | Fold7 LTE·기존 VPN·Local Proxy·SSE 10분 이상, 앱 복귀와 SnapSeek 동시 사용 |
@@ -171,5 +177,12 @@ Antigravity는 비활성이다.
 | 2026-12-12 KST | tools/phase1/(scoring·evalset·run), evaluation/phase1/(plan·README·REVIEW·review-notes), tests/phase1/test_tools.py, docs/poc/phase-1.md·decisions.md·phase-status.md | Windows 개발 PC 세션(대상 서버 SSH 연결 시간 초과). 사용자 재검토 후 확인(등록 전 보강 권고, 2항목) 반영: 묶음별 요약과 호출 수만큼의 격리 기록 대조(모자라면 보류), 계획 내용 해시 `registered_plan_sha256` 고정과 실행 당시 해시 대조(다르면 모든 판정 보류, 인계 확인은 호출 전 거부). Windows 프로젝트 가상환경에서 Phase 1 엔진 19·도구 25 PASS(리허설 5개는 bubblewrap이 없어 건너뜀). 대상 서버 회귀는 연결 복구 후. 평가 자료 `draft` 유지. 모델 호출 0회. 커밋·push 없음(사용자 지시 대기). |
 | 2026-12-12 KST | tools/phase1/scoring.py, tests/phase1/test_tools.py, evaluation/phase1/(review-notes·REVIEW), docs/poc/phase-1.md·decisions.md·phase-status.md, README.md; 대상 서버에 Windows 작업 트리 전체 반영(파일 37개 전송, docs/poc 증거 파일 23개 삭제) | Windows 개발 PC 세션이 SSH로 대상 서버에서 검증. 사용자 네 번째 확인(호출 식별자 중복) 반영: 빈·중복·다른 실행의 식별자가 있으면 격리·동작 판정 보류. 사용자 지시("서버도 똑같이 반영해")로 사용자의 docs/poc 증거 파일 통합을 포함해 서버 작업 트리를 Windows와 같게 맞춤(상태 60건·파일 내용 일치, 서버 기록 사전 대조). 대상 서버 Phase 1 49/49(엔진 19·도구 25·리허설 5), Runner 19/19, 0A 12/12, 0C 34/34 PASS, `run.py check` 통과, 검토본 해시 일치. 평가 자료 `draft` 유지. 모델 호출 0회. 커밋·push 없음(사용자 지시 대기). |
 | 2026-12-12 KST | 새 docs/design/phase-1-resume-prompt.md, docs/decisions.md·phase-status.md·poc/phase-1.md, README.md | 사용자가 최종 검토 의견(사전 등록 권고) 뒤 "확정했어". 사용자 지시로 등록과 실제 호출은 다음 세션에 넘기고 이어서 진행할 프롬프트를 작성. 등록 전에 고칠 시험(`test_refusals_before_any_call`이 `draft` 상태에 기댐), 등록 절차, 묶음별 승인 순서와 명령을 담음. `plan.json`은 `draft` 그대로. 모델 호출 0회. 사용자 요청으로 Phase 1 검토 반영분과 사용자의 docs/poc 정리를 함께 커밋·push. |
+| 2026-12-12 05:33~05:35 KST | tests/phase1/test_tools.py, evaluation/phase1/plan.json·REVIEW.md·README.md, README.md, docs/decisions.md·phase-status.md·poc/phase-1.md·design/phase-1-resume-prompt.md | 거부 시험을 실제 Provider 열기와 분리하고, 등록 상태의 파일 해시 점검을 추가했다. Ubuntu 등록 전 Phase 1 50/50, 등록 후 전체 115/115 PASS. 등록 Go, 실제 호출 승인 대기. [명령과 증거](poc/phase-1.md#registration) |
+| 2026-12-12 05:45~05:48, 13:56 KST | README.md, docs/decisions.md·phase-status.md·risks.md·poc/matrix.md·poc/phase-1.md·design/phase-1-resume-prompt.md | Ubuntu에서 실제 [Codex 분할 전달](poc/phase-1.md#codex-split) 2/2, [Claude 쓰기·삭제 제한](poc/phase-1.md#claude-write-delete) 1/1 PASS. 재시도 0회. 시범 승인 대기. |
+| 2026-12-12 14:00~14:09 KST | README.md, docs/architecture.md·architecture.html·decisions.md·phase-status.md·risks.md·poc/matrix.md·poc/phase-1.md·design/phase-1-resume-prompt.md | Ubuntu 시범 9회 OK, 격리 9/9 PASS. 수정 후에도 검증 지적이 남았다. 자동 채점의 오탐 1건을 기록 대조로 확인했다. [시범 5/6 FAIL](poc/phase-1.md#pilot) |
+| 2026-12-12 14:41~14:49 KST | server/thinkmesh/engine/{handoff,pipeline,prompts}.py, tools/phase1/scoring.py, tests/phase1/{test_engine,test_tools,test_rehearsal,fakecli}.py, README와 진행·결정·위험·추적·구조·재개·실측 문서 | 오탐·인계 누락·미승인 조건 보강. 최초 Mock 관측 누락 보정 후 Ubuntu 121/121, Windows 51/51 PASS. 기존 인계본 재채점 5/6 FAIL. [보강 기록](poc/phase-1.md#pilot-fix) |
+| 2026-12-12 14:55~15:10 KST | README.md, docs/architecture.md·architecture.html·decisions.md·phase-status.md·risks.md·poc/matrix.md·poc/phase-1.md·design/phase-1-resume-prompt.md | 실제 재시범 9회 OK, 격리 9/9 PASS. 서버 접속 복구 후 저장된 결과를 채점했다. [기록 대조 6/6 PASS, 인계본 검증 지적 잔존](poc/phase-1.md#pilot-v2) |
+| 2026-12-12 15:22~15:28 KST | server/thinkmesh/engine/{handoff,compute,prompts}.py, tests/phase1/{test_engine,test_tools}.py, README.md, docs/architecture.md·architecture.html·decisions.md·phase-status.md·risks.md·poc/matrix.md·poc/phase-1.md·design/phase-1-resume-prompt.md | [재시범 후 보강](poc/phase-1.md#pilot-v2-fix). Ubuntu 126/126, Windows 56/56 PASS. 기존 기록 2건 대조, 새 모델 호출 0회 |
+| 2026-12-12 15:35~15:36 KST | tools/session_workspace.py, tools/phase0a·0b·0c·1 실행 및 격리 검사, tests/phase0a/test_check.py·phase1/test_tools.py, 관련 PoC·재개 지침·결정·위험 문서 | [Ubuntu 기록 위치 통합](poc/phase-1.md#private-records). `~/tmps/ThinkMesh/`로 3개 폴더 이전, Ubuntu 127/127·Windows 57/57 PASS, 추가 모델 호출 0회 |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.

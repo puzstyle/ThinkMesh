@@ -1,8 +1,8 @@
 {
   "set": "phase1",
-  "status": "draft",
-  "registered_cases_sha256": null,
-  "registered_plan_sha256": null,
+  "status": "registered",
+  "registered_cases_sha256": "b374d25c47def154e31319249b4ac2fcebb0d61579cc58859e8582215520ae62",
+  "registered_plan_sha256": "97f070b75449baf3d85a8c815209637a6fe7996ac79ce4f9a343d65b2caad0db",
   "note": "Phase 1 평가 사전 등록 초안. 사용자가 확정하면 status를 registered로 바꾸고, run.py check가 보여 주는 사례 파일 해시(cases_sha256)를 registered_cases_sha256에, 계획 내용 해시(plan_sha256, 등록 칸 세 개를 뺀 이 파일의 내용)를 registered_plan_sha256에 기록한다. draft인 동안, 그리고 등록 뒤 사례 파일이나 계획 내용이 바뀌면 실제 호출 명령은 실행을 거부한다.",
   "cases": {
     "representative": ["load-100", "upload-retry", "upload-retry-decided"],

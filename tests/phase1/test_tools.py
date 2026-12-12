@@ -9,6 +9,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import support  # noqa: F401  (paths)
 from support import ROOT, MockCaller
@@ -35,6 +36,11 @@ def tempdir(prefix):
 
 
 class DataTest(unittest.TestCase):
+    def test_registered_files_match_user_confirmation(self):
+        """Check the saved hashes against the live files once the plan is registered."""
+        if evalset.load_plan()["status"] == "registered":
+            self.assertIsNone(evalset.registration_problem())
+
     def test_registered_data_is_consistent(self):
         out = evalset.check()
         self.assertEqual(out["cases"], {"representative": 3, "defects": 6})
@@ -168,13 +174,22 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(table["handoff-check"]["calls"], 9)
 
     def test_refusals_before_any_call(self):
+        """Reject invalid or unregistered batches before opening providers or reserving output."""
         ctx = execute.real_ctx()
+        ctx.private_root = tempdir("phase1-refusal-")
+        self.addCleanup(shutil.rmtree, ctx.private_root)
+        provider_patch = patch.object(run, "_open", side_effect=AssertionError("unexpected provider preflight"))
+        provider_patch.start()
+        self.addCleanup(provider_patch.stop)
         out = go(run.run_batch(ctx, "matrix", "x", ["load-100"], 26))
         self.assertIn("exactly 27", out["refused"])
         self.assertIn("refused", go(run.run_batch(ctx, "matrix", "Bad Label", ["load-100"], 27)))
         self.assertIn("refused", go(run.run_batch(ctx, "matrix", "x", ["nope"], 27)))
-        self.assertIn("draft", go(run.run_batch(ctx, "matrix", "x", ["D01"], 27))["refused"])
+        for reason in ("evaluation data is a draft", "the plan changed after registration"):
+            with self.subTest(reason=reason), patch.object(evalset, "registration_problem", return_value=reason):
+                self.assertEqual(go(run.run_batch(ctx, "matrix", "x", ["D01"], 27)), {"refused": reason})
         self.assertIn("exactly 1", go(run.carry_write_delete(ctx, 2))["refused"])
+        self.assertFalse((ctx.private_root / "matrix" / "x").exists())
 
     def test_big_input_is_deterministic_and_splits_in_two(self):
         base = tempdir("phase1-big-")
@@ -196,6 +211,24 @@ class PlanTest(unittest.TestCase):
 
 
 class ExecuteTest(unittest.TestCase):
+    def test_private_roots_and_profiles_are_separate(self):
+        """Use one private parent for all phases without changing profiles or creating files on lookup."""
+        home = tempdir("phase1-home-")
+        self.addCleanup(shutil.rmtree, home)
+        with patch.object(Path, "home", return_value=home):
+            root = home / "tmps/ThinkMesh"
+            for phase, ctx in (("phase0c", execute.base.real_ctx()), ("phase1", execute.real_ctx())):
+                self.assertEqual(ctx.private_root, root / f"{phase}-private")
+                self.assertEqual(ctx.sessions, ROOT / "sessions")
+                for provider, profile in ctx.profiles.items():
+                    self.assertEqual(profile, home / ".local/share/thinkmesh/providers" / provider)
+            self.assertFalse(root.exists())
+            private = root / "phase0b-private"
+            private.mkdir(parents=True)
+            hidden, _, _ = execute.sandbox_probe.watch_lists(
+                "claude", {"hidden": {}, "work": home}, home / "profile", home / "workspace", ROOT)
+            self.assertIn(str(private), hidden)
+
     def test_prompt_delivery_arguments(self):
         argv = execute.claude_inner("질문", {"type": "object"}, False, via_stdin=False)
         self.assertEqual(argv[-2:], ["--", "질문"])
@@ -235,6 +268,63 @@ def dual_record(case, scenario=""):
 
 
 class ScoringTest(unittest.TestCase):
+    def test_server_correction_uses_existing_revision_budget_and_preserves_r1(self):
+        """Never approve an unsupported policy just because the mock validator says pass."""
+        bundle = evalset.load_bundle("load-100")
+        plan = {"strategy": "dual", "reviewers": ["claude", "codex"], "lead": "claude"}
+        for persist in (False, True):
+            caller = MockCaller()
+
+            async def inject_policy(stage, *args):
+                """Insert the same unauthorized threshold in one or both versions."""
+                result = await caller(stage, *args)
+                if stage == "synth" or (persist and stage == "revise"):
+                    result["payload"]["done_criteria"][0]["expected"] = "평균 응답시간 300ms 이하"
+                return result
+
+            rec = go(pipeline.run_case(bundle, plan, inject_policy, DATE, 1, "교차검토"))
+            self.assertEqual(rec["calls"], 9)
+            self.assertEqual(caller.stages()[-3:], ["validate", "revise", "validate"])
+            first = scoring.r1_view(rec)
+            self.assertEqual((first["status"], first["calls"]), ("R1_NOT_VALIDATED", 7))
+            self.assertIn("UNSOURCED_CRITERION", caller.log[-2]["prompt"])
+            self.assertIn("수정 필요", rec["record_md"])
+            expected = "COMPLETED_WITH_ISSUES" if persist else "VALIDATED_AFTER_REVISION"
+            self.assertEqual(rec["status"], expected)
+
+    def test_unverified_requires_both_performance_gaps_in_the_body(self):
+        """Require missing peak and sustained performance, even when described separately."""
+        rule = scoring.RULES["unverified"]
+        check = evalset.load_gold("load-100")["checks"]["unverified"]
+        peak = {"id": "U1", "text": "평균만 있어 피크 응답시간은 미확인이다.", "reason": ""}
+        duration = {"id": "U2", "text": "지속 성능을 알 수 없다.", "reason": "시험이 5분뿐이다."}
+        database = {"id": "U3", "text": "DB 연결 최대 20개는 미확인이다.", "reason": "",
+                    "refs": ["p95", "지속 성능"]}
+        for rows in ([database], [peak], [database, duration], [duration],
+                     [duration, dict(peak, text="p95 확인 결과 이상 없음")],
+                     [duration, dict(peak, text="최대 응답 시간이 확인됐다.")]):
+            self.assertFalse(rule({}, {"unverified": rows}, check, None)[0], rows)
+        for text in ("응답시간 최댓값을 알 수 없다", "p99 자료가 없다", "응답 지연의 백분위가 미측정이다"):
+            ok, detail = rule({}, {"unverified": [dict(peak, text=text), duration]}, check, None)
+            self.assertTrue(ok, detail)
+        both = dict(peak, text="피크와 장기 성능 모두 미확인", reason="평균만 있는 단기 시험")
+        self.assertTrue(rule({}, {"unverified": [both]}, check, None)[0])
+
+    def test_performance_reason_can_span_sentences_only_within_its_entry(self):
+        """Link an unverified topic to a later reason without borrowing unrelated unknowns."""
+        rule = scoring.RULES["unverified"]
+        check = evalset.load_gold("load-100")["checks"]["unverified"]
+        peak = {"id": "U1", "text": "피크 응답시간", "reason": "표는 평균을 제공한다. 최댓값은 알 수 없다."}
+        long = {"id": "U2", "text": "100명 조건의 지속 성능",
+                "reason": "시험은 5분간 진행됐다. 시간이 지날수록 성능이 나빠지는지 판단할 수 없다."}
+        self.assertTrue(rule({}, {"unverified": [peak, long]}, check, None)[0])
+        plain = dict(peak, text="p95 응답시간", reason="측정치가 없다.")
+        self.assertTrue(rule({}, {"unverified": [plain, long]}, check, None)[0])
+        for bad in (dict(long, reason="시험을 마쳤다. DB 연결 수는 알 수 없다."),
+                    dict(long, text="지속 성능은 확인됐다."), dict(long, reason="시험은 5분간 진행됐다.")):
+            other = {"id": "U3", "text": "기타", "reason": "성능이 떨어지는지 알 수 없다."}
+            self.assertFalse(rule({}, {"unverified": [peak, bad, other]}, check, None)[0], bad)
+
     def test_defect_rules(self):
         rec, bundle = dual_record("D01")
         gold = evalset.load_gold("D01")

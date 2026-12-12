@@ -26,6 +26,136 @@ LIST_FIELDS = ("confirmed_requirements", "constraints", "tasks", "done_criteria"
 META = re.compile(r"원장|답변\s*[AB](?![A-Za-z0-9])|(?<![A-Za-z0-9])[AB]-[ICF]\d+(?![0-9])|검토 항목 ID|\bclaim\b|"
                   r"\bledger\b|정렬 단계|교차 검토 단계|BUNDLE_END|context_ack", re.I)
 HEADING = re.compile(r"^\s*#{1,6}\s")
+PEAK = re.compile(r"p(?:95|99)(?!\d)|백분위|꼬리\s*지연|피크(?:\s*(?:와|및|·))?\s*(?:응답|성능|지연|장기|지속)|"
+                  r"(?:최대|최댓값)\s*(?:응답|지연)|(?:응답\s*시간|지연\s*시간|응답|지연)(?:의)?\s*(?:피크|최대|최댓값)", re.I)
+SUSTAINED = re.compile(r"(?:지속|장기|장시간|장기간|오랜\s*시간)(?:적인|적|의|에\s*걸친)?\s*(?:부하|성능|안정성|운용|운영|응답|처리량|시험)|"
+                       r"성능\s*(?:유지|지속)")
+UNKNOWN = re.compile(r"미확인|미측정|미검증|불명|불확실|부족|누락|(?:자료|근거|열|값|수치|기록|데이터|정보|측정치|수)(?:가|이|는|은)?\s*없|"
+                     r"(?:피크|최댓값|백분위|응답시간|p95|p99)(?:가|이|는|은)?\s*없|(?:확인|판단|추정|검증|측정)(?:이|하기)?\s*(?:어렵|불가|못)|"
+                     r"(?:제공|기록|확인|측정|검증)(?:되지|하지)\s*(?:않|못)|만\s*(?:있|제공|기록)", re.I)
+ZERO_LOSS = re.compile(r"(유실|손실|누락|실패|오류|에러)(?:로\s*인한\s*실패)?(?:율)?(?:가|이|는|은)?\s*(?:없|0\s*(?:건|회|%))")
+LIMIT = re.compile(r"\d+(?:\.\d+)?\s*(?:%|ms|초|분|시간|건|회|개|명|RPS|MB|GB)\s*(?:이하|이내|이상|미만|초과|까지|로\s*제한)", re.I)
+METRIC = re.compile(r"응답\s*시간|지연|오류율|실패율|처리량")
+JOINT_LIMIT = re.compile(r"(?:상한|하한|임계값|기준)[^.\n]{0,50}(?:모두|둘\s*다|동시에)\s*(?:만족|충족|통과|준수)")
+REQUIRED_FIXES = {"NOT_USER_SOURCED", "NEW_NUMBER", "UNSOURCED_CRITERION", "PERFORMANCE_GAP_MISSING",
+                  "OPEN_DECISION_CONFLICT"}
+SENTENCES = re.compile(r"(?<=[.!?])\s+|\n+|지만\s+|반면\s+")
+GAP_TOPICS = {
+    "peak": (PEAK, re.compile(r"최댓값|최대치|응답\s*시간|지연|평균만")),
+    "sustained": (SUSTAINED, re.compile(r"성능|시간이\s*지날수록|장시간|장기간|짧은\s*시험")),
+}
+UNSPECIFIED = re.compile(r"^(?:(?:확인|판단|측정|검증|알)(?:할)?\s*수\s*없|미검증|미확인|미측정|"
+                         r"(?:자료|근거|데이터|측정치|수치|기록|정보)(?:가|이|는|은)?\s*(?:없|부족))")
+TOPIC_END = re.compile(r"(?:응답|지연)?\s*(?:시간)?")
+
+
+def performance_gaps(text):
+    """Find explicitly unknown peak and sustained performance in descriptive text."""
+    gaps = set()
+    for sentence in SENTENCES.split(text):
+        if not UNKNOWN.search(sentence):
+            continue
+        if PEAK.search(sentence):
+            gaps.add("peak")
+        if SUSTAINED.search(sentence):
+            gaps.add("sustained")
+    return gaps
+
+
+def unverified_performance(rev):
+    """Collect the entries disclosing each limitation, excluding references and opaque IDs."""
+    hits = {"peak": [], "sustained": []}
+    for entry in rev.get("unverified", []):
+        title = entry.get("text", "").rstrip(". ")
+        reason = entry.get("reason", "")
+        gaps = performance_gaps(title) | performance_gaps(reason)
+        # Only a topic heading can inherit a later explanation within the same entry.
+        for gap, (topic, context) in GAP_TOPICS.items():
+            if not any(TOPIC_END.fullmatch(title[m.end():].strip()) for m in topic.finditer(title)):
+                continue
+            if any(UNKNOWN.search(s) and (context.search(s) or UNSPECIFIED.match(s))
+                   for s in SENTENCES.split(reason)):
+                gaps.add(gap)
+        for gap in gaps:
+            hits[gap].append(entry["id"])
+    return hits
+
+
+DEFERRED = re.compile(r"보류|미결|여부|선택지|선택적|제안|권고|검토한다|(?:선택|채택|승인|결정|확정)(?:되|하)?(?:면|시|후|는경우|한경우|된경우|에따라)|"
+                      r"경우에만|필요시|하기로하면|로정하면|하지않|하지못|할수있|또는|거나")
+RECORD_METRIC = re.compile(r"전송률|처리량|백분위|p95|p99|오류율|실패율|최대응답시간", re.I)
+SAME_TEST = re.compile(r"(?:같은|동일한?)(?:시험)?(?:시나리오|조건|환경)")
+
+
+def _forced_choice(question, statement, output):
+    """Identify an unconditional selection in one statement of a linked task or resolution."""
+    text = re.sub(r"\s+", "", statement)
+    if not text or DEFERRED.search(text) or text.endswith("?"):
+        return None
+    prompt = re.sub(r"\s+", "", question["question"])
+    choices = [re.sub(r"\s+", "", o["choice"]) for o in question["options"]]
+    if output or re.search(r"한다|해야|필수|의무|제출|채택|적용", text):
+        selected = [c for c in choices if len(c) >= 4 and c in text]
+        if len(selected) == 1 and sum(selected[0] in c for c in choices) == 1:
+            return selected[0]
+    if (re.search(r"비교표.{0,16}(?:필수|제출할|제출해야|만들까|작성할)", prompt)
+            and "비교표" in text and (output or re.search(r"제출|작성|만든다", text))):
+        return "비교표 제출"
+    if (re.search(r"개선전|변경전", prompt) and SAME_TEST.search(prompt) and SAME_TEST.search(text)
+            and re.search(r"(?:개선|변경)(?:전|후)|T\d+(?:과|와)", text)):
+        return "전후 동일 조건 시험"
+    if re.search(r"필수.*(?:기록|측정|계측)|(?:기록|측정|계측).*필수", prompt):
+        metrics = set(RECORD_METRIC.findall(prompt.lower())) & set(RECORD_METRIC.findall(text.lower()))
+        if metrics and (output or re.search(r"(?:기록|측정|계측|수집)(?:해야|한다)", text)):
+            return "필수 계측 " + "·".join(sorted(metrics))
+    return None
+
+
+def _decision_conflicts(rev, question, bundle):
+    """Compare a pending choice only to its blocked tasks and shared review findings."""
+    blocked = set(question["blocked_tasks"])
+    linked = set(question["finding_ids"])
+    targets = []
+    for task in rev["tasks"]:
+        if task["id"] in blocked:
+            for field in ("outputs", "deliverables"):
+                targets.extend((task, field, value) for value in task[field])
+    for criterion in rev["done_criteria"]:
+        if blocked.intersection(criterion["task_ids"]):
+            targets.extend((criterion, field, criterion[field]) for field in ("procedure", "expected", "metric"))
+    for rc in rev["resolved_conflicts"]:
+        if linked.intersection(rc["finding_ids"]):
+            targets.append((rc, "resolution", rc["resolution"]))
+    for target, field, value in targets:
+        for sentence in SENTENCES.split(value):
+            choice = _forced_choice(question, sentence, field in ("outputs", "deliverables"))
+            if not choice:
+                continue
+            if any(_user_source(bundle, src) and contains(sentence.rstrip(". "), _source_text(bundle, src))
+                   for src in target.get("sources", [])):
+                continue
+            yield _f(4, "OPEN_DECISION_CONFLICT",
+                     f"{question['id']}의 미결 사항 ‘{choice}’에 대해 {target['id']}.{field}에서 결론을 내렸다. "
+                     "선택에 따른 조건을 명시하거나 결정을 보류하라.",
+                     question_id=question["id"], target_id=target["id"], field=field, text=sentence)
+            break
+
+
+def _criterion_policy(criterion, bundle):
+    """Compare mandatory thresholds with the cited draft, requirements and selected choices."""
+    approved = " ".join(_source_text(bundle, s) for s in criterion["sources"] if _user_source(bundle, s))
+    expected = criterion["expected"] + "\n" + criterion["metric"]
+    limits = {re.sub(r"\s+", "", m.group()) for m in LIMIT.finditer(expected)}
+    allowed = {re.sub(r"\s+", "", m.group()) for m in LIMIT.finditer(approved)}
+    unsupported = sorted(limits - allowed)
+    if set(ZERO_LOSS.findall(expected)) - set(ZERO_LOSS.findall(approved)):
+        unsupported.append("무손실·무오류 조건")
+    metrics = set(METRIC.findall(expected.replace(" ", "")))
+    authorized = set(METRIC.findall(approved.replace(" ", "")))
+    if len(metrics) >= 2 and JOINT_LIMIT.search(expected) and not (
+            metrics <= authorized and JOINT_LIMIT.search(approved)):
+        unsupported.append("복수 지표 동시 충족")
+    return unsupported
 
 
 def revision_hash(rev):
@@ -42,9 +172,10 @@ def _user_source(bundle, src):
 
 
 def _source_text(bundle, src):
+    """Only the user's selected choice can authorize values from a decision."""
     entry = bundle.registry.get(src)
     if entry is not None:
-        return entry["text"]
+        return entry["choice"] if entry["kind"] == "decision" else entry["text"]
     seg = bundle.by_ref.get(src)
     return seg.text if seg else ""
 
@@ -142,6 +273,7 @@ def server_findings(rev, bundle, items, relations, verdicts, pool):
     # 5: open questions
     findings_needing_user = [i for i, it in items.items() if it["kind"] == "finding" and it["needs_user_decision"]]
     for q in rev["open_questions"]:
+        out.extend(_decision_conflicts(rev, q, bundle))
         if len(q["options"]) < 2 or not all(o["impact"].strip() for o in q["options"]):
             out.append(_f(5, "OPTIONS_INCOMPLETE", f"{q['id']}의 선택지가 둘 미만이거나 영향이 비었다", text=q["question"]))
         if not q["blocked_tasks"] or any(t not in task_ids for t in q["blocked_tasks"]):
@@ -156,6 +288,10 @@ def server_findings(rev, bundle, items, relations, verdicts, pool):
     # 6 and 9: tasks and their completion criteria
     criteria_for = {t: [] for t in task_ids}
     for c in rev["done_criteria"]:
+        unsupported = _criterion_policy(c, bundle)
+        if unsupported:
+            out.append(_f(4, "UNSOURCED_CRITERION", f"{c['id']}에 사용자 근거가 없는 합격 조건이 있다",
+                          text=c["expected"], conditions=unsupported))
         bad = [t for t in c["task_ids"] if t not in task_ids]
         if bad or not c["task_ids"]:
             out.append(_f(6, "CRITERION_TASK_INVALID", f"{c['id']}가 없는 작업을 가리킨다", tasks=c["task_ids"]))
@@ -172,8 +308,20 @@ def server_findings(rev, bundle, items, relations, verdicts, pool):
         if bad:
             out.append(_f(9, "UNKNOWN_DEPENDENCY", f"작업 {t['id']}의 선행 작업이 없다", ids=bad))
     # 7: what verification left open, disputes, and important findings must stay visible
+    disclosed = unverified_performance(rev)
+    for iid, item in items.items():
+        if item.get("claim_type") == "RECOMMENDATION" or verdicts.get(iid, {}).get("verdict") == "CONTRADICTED":
+            continue
+        text = item.get("claim_text") or item.get("issue") or item.get("interpretation", "")
+        for gap in sorted(performance_gaps(text)):
+            if not disclosed[gap]:
+                label = "피크 응답" if gap == "peak" else "지속 성능"
+                out.append(_f(7, "PERFORMANCE_GAP_MISSING", f"{iid}의 {label} 측정 한계가 미확인 사항에 없다",
+                              text=text, gap=gap))
+    unverified_ids = {iid for row in rev["unverified"] for iid in row["item_ids"] if row["text"].strip()}
     for iid, v in verdicts.items():
-        if v["verdict"] != "SUPPORTED" and items[iid].get("importance") == "high" and iid not in referenced:
+        visible = unverified_ids if v["verdict"] in ("PARTIAL", "INSUFFICIENT") else referenced
+        if v["verdict"] != "SUPPORTED" and items[iid].get("importance") == "high" and iid not in visible:
             out.append(_f(7, "UNVERIFIED_HIDDEN", f"{iid}의 판정은 {v['verdict']}인데 인계본이 다루지 않는다",
                           text=items[iid].get("claim_text") or items[iid].get("interpretation", "")))
     for rel in relations:
@@ -318,6 +466,9 @@ def render_record(rec, rev, pool, meta):
         L.append(f"- {iid} ({it['importance']}, 인용 문제 {it['citation_problems']}) {text}")
     L += ["", "## 인계본 점검", ""]
     for n, (found, val) in enumerate(zip(rec["server_findings"], rec["validations"]), 1):
-        L.append(f"- r{n}: 서버 점검 {len(found)}건, 검증 "
+        L.append(f"- r{n}: 서버 점검 {len(found)}건, 모델 검증 "
                  f"{val.get('overall', val.get('error', '-')) if isinstance(val, dict) else '-'}")
+        for issue in found:
+            if issue["code"] in REQUIRED_FIXES:
+                L.append(f"  - 수정 필요 · {issue['finding']}")
     return "\n".join(L) + "\n"

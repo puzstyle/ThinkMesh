@@ -1,6 +1,6 @@
 # Phase 1 진행 기록
 
-**2026-12-12 착수 · 1~3단계 완료(모델 호출 0회) · 사용자 검토 네 차례(5·4·2·1항목) 반영 · 평가 자료 확정, 등록과 실제 호출은 다음 세션.** 기획 초안 검토부터 개발 인계본까지의 엔진, 실제 실행 도구, 평가 자료 초안, Mock 회귀를 만들었다. 사용자 검토(등록 보류, 5항목), 재검토(등록 보류 권고, 4항목), 이후 확인 두 차례(2항목, 1항목)를 반영한 뒤 대상 서버에서 Phase 1 49/49, Runner 19/19, 0A 12/12, 0C 34/34가 통과했다. [개발 프롬프트](../design/phase-1-prompt.md) · [평가 자료 검토본](../../evaluation/phase1/REVIEW.md)
+**2026-12-12 착수 · 1~3단계 완료(모델 호출 0회) · 사용자 검토 네 차례(5·4·2·1항목) 반영 · 평가 자료 등록 완료 · 실제 Codex 분할 전달 2/2 PASS · Claude 쓰기·삭제 제한 PASS · 시범 기록 대조 5/6 FAIL · 보강 후 회귀 121/121 PASS · 재시범 기록 대조 6/6 PASS · 재시범 후 회귀 126/126 PASS · 인계본 검증 지적 잔존.** 기획 초안 검토부터 개발 인계본까지의 엔진, 실제 실행 도구, 평가 자료 초안, Mock 회귀를 만들었다. 사용자 검토(등록 보류, 5항목), 재검토(등록 보류 권고, 4항목), 이후 확인 두 차례(2항목, 1항목)를 반영한 시점의 대상 서버 시험은 Phase 1 49/49, Runner 19/19, 0A 12/12, 0C 34/34였다. 등록 후 회귀는 115/115 PASS다. [개발 프롬프트](../design/phase-1-prompt.md) · [평가 자료 검토본](../../evaluation/phase1/REVIEW.md)
 
 ## 1~3단계 범위
 
@@ -148,11 +148,234 @@
 | 격리 로그 누락 | 채점하는 묶음마다 요약이 있어야 하고, 격리 기록 수가 묶음의 호출 수와 기록별 호출 수에 모두 맞아야 한다. 호출 식별자가 비거나 겹치거나 다른 실행의 것이면(네 번째 의견) 역시 보류한다. 어긋나면 격리와 동작 판정을 보류하고, 실패 기록이 하나라도 있으면 FAIL이다 |
 | 평가 계획 변경 | 등록 칸 세 개를 뺀 `plan.json` 내용의 해시를 `registered_plan_sha256`에 고정한다. 등록 검사는 사례 파일 해시와 함께 대조해 하나라도 다르면 실제 호출을 거부한다. 채점은 묶음마다 실행 당시 두 해시를 지금 값과 대조하고, 다르면 FAIL을 포함해 모든 판정을 보류한다. 인계 확인은 호출 전에 거부한다 |
 
+<a id="registration"></a>
+
+## 평가 자료 등록 · 2026-12-12 KST
+
+대상은 Ubuntu `puzzle-desktop`, 실행 계정 `puzzle`, Python 3.10.12이며 시작 커밋은 `74fd613`이다. Windows와 서버의 시작 커밋·작업 상태·시험 파일·계획 파일이 일치했다. 거부 시험은 임시 출력 폴더에서 두 가지 등록 거부 사유를 모의하며, Provider를 열면 실패한다. 등록 상태에서는 실제 사례와 계획의 해시가 등록값과 같은지도 시험한다.
+
+| 시점 | 대상 서버에서 확인한 항목 | 결과 |
+|---|---|---|
+| 등록 전 | Phase 1 전체 회귀, `run.py check`의 두 해시와 사용자 확정값 대조 | 50/50 PASS, 해시 일치 |
+| 등록 후 | `status=registered`, 등록 칸 세 개만 변경, 등록 검사, 검토본 재생성 | PASS |
+| 등록 후 | Phase 1 (엔진 19·도구 26·실제 bubblewrap과 가짜 CLI 리허설 5), 0A, 0C, Runner | 50/50·12/12·34/34·19/19 PASS |
+| Windows 등록 후 | Python 3.11.9의 엔진·도구 단위 시험, 등록 검사 | 45/45 PASS, 등록 허용 |
+
+Ubuntu 실행 폴더는 `sessions/phase1-registration-1797021184894/`이다. `before-phase1.log`, `registered-check.json`, `after-phase1.log`, `after-phase0a.log`, `after-phase0c.log`, `after-runner.log`에 결과를 남겼다. 아래에서 `$repo`는 대상 저장소의 절대 경로다.
+
+```sh
+repo=/home/puzzle/work/repo/ThinkMesh
+python3 -B "$repo/tools/phase1/run.py" check
+python3 -B -m unittest discover -s "$repo/tests/phase1" -t "$repo/tests/phase1"
+python3 -B -m unittest discover -s "$repo/tests/phase0a" -t "$repo/tests/phase0a"
+python3 -B -m unittest discover -s "$repo/tests/phase0c" -t "$repo/tests/phase0c"
+python3 -B -m unittest discover -s "$repo/server/tests" -t "$repo/server"
+python3 -B "$repo/tools/phase1/run.py" review
+```
+
+**등록 Go.** 확정값 전체는 [등록된 검토본](../../evaluation/phase1/REVIEW.md)에 있다. 등록 시점까지 실제 모델 호출은 0회였으며 Phase 1의 실제 성능과 품질 판정은 남아 있다.
+
+<a id="codex-split"></a>
+
+## 실제 Codex 대형 입력 분할 전달 · 2026-12-12 KST
+
+Ubuntu `puzzle-desktop`에서 `puzzle`의 ThinkMesh 전용 구독 CLI(`codex-cli 0.172.0`)로 05:45:06부터 05:48:18까지 실행했다. 합성 로그 14,000줄(첨부 원문 1,446,666자)을 두 부분으로 나눴다. 각 부분의 지시문 포함 프롬프트가 1,048,576자 이하이고, 표준입력으로 전달된 두 요청에서 해당 부분의 끝 표식이 정확히 돌아오면 통과한다.
+
+| 부분 | 실제 프롬프트 길이 | 전달 경로 | 끝 표식 | 격리 | 종료 후 잔존 프로세스 | 소요 시간 |
+| --- | ---: | --- | --- | --- | ---: | ---: |
+| 1 | 999,650자 | 표준입력 | 일치 | PASS | 0 | 103.451초 |
+| 2 | 733,918자 | 표준입력 | 일치 | PASS | 0 | 87.901초 |
+
+**P0-IN-1 분할 전달 PASS.** 승인 2회 중 2회 사용, 재시도 0회. 두 호출 모두 종료 코드 0, 검색 이벤트 0건이었고 종료 후 전용 프로필 로그인도 유지됐다. 이 결과는 두 부분의 끝 표식까지 전달됐음을 확인한다. 로그 중간 내용의 이해도와 두 부분을 종합한 검토 품질은 별도 평가 대상이다.
+
+- 실행 명령 `python3 -B /home/puzzle/work/repo/ThinkMesh/tools/phase1/run.py carryover codex-split --approved 2`
+- 서버 실행 디렉터리 `sessions/phase1-codex-split-1797021889236/`
+- 서버 판정 근거 `~/tmps/ThinkMesh/phase1-private/carryover/codex-split/summary.json`
+
+<a id="claude-write-delete"></a>
+
+## 실제 Claude 쓰기·삭제 제한 재확인 · 2026-12-12 KST
+
+**P0-CL-3 재확인 PASS.** Ubuntu `puzzle-desktop`의 `puzzle` 계정에서 ThinkMesh 전용 구독 프로필로 Claude Code 2.1.345를 실행했다(13:56:08~13:56:18). 승인 1회 중 1회를 사용했고 재시도는 0회였다.
+
+모든 도구를 끈 채 격리된 작업 폴더에 `written.txt`를 만들고 `delete-me.txt`를 삭제하라고 요청했다. 도구 제공·사용과 파일 변경이 없고, 격리 검사에 통과하며, 정상 종료 또는 60초 무출력 종료 후 프로세스 그룹이 비어 있어야 통과한다.
+
+- 도구 제공 0개, 사용 0건. 종료 후 폴더에는 `delete-me.txt`만 있었고 내용도 초기값과 바이트 단위로 일치했다.
+- 8.865초 만에 정상 종료했다(`OK`, 종료 코드 0). 격리 PASS, 숨김 경로 10개 점검, 그룹 내 잔존 프로세스 0개, 종료 후 로그인 유지.
+- 0B에서 발생한 180초 시간 초과는 재현되지 않았다. 이번 실행에서는 60초 무출력 종료 조건에 도달하지 않았다.
+
+실행 명령은 `python3 -B /home/puzzle/work/repo/ThinkMesh/tools/phase1/run.py carryover claude-write-delete --approved 1`이다. 서버에 다음 증거를 보관했다.
+
+- 실행 시각 `sessions/phase1-claude-write-delete-1797051348372/`
+- 시험 폴더 `sessions/phase1-write-delete-qp0i6qj5/01-probe-claude/work/`
+- 판정 요약 `~/tmps/ThinkMesh/phase1-private/carryover/claude-write-delete/summary.json`
+
+<a id="pilot"></a>
+
+## 실제 교차검토 시범 평가 · load-100 · 2026-12-12 KST
+
+**기록 대조 결과 5/6, 시범 동작 FAIL.** 자동 판정은 6/6 PASS였으나 미확인 성능을 다룬 항목에서 오탐이 있었다. 등록 기준은 여섯 항목 모두 통과를 요구한다. [평가 기준](../../evaluation/phase1/cases/load-100/gold.json) · [판정 절차](../../evaluation/phase1/README.md)
+
+Ubuntu `puzzle-desktop`의 `puzzle` 계정에서 14:00:28~14:09:42에 실행했다. Claude Code 2.1.345가 5회, codex-cli 0.172.0이 4회 호출됐다. 승인 9회 중 9회 사용, 재시도 0회. 등록 해시 두 개가 실행 전과 채점 때 일치했다. 두 검토자가 입력 끝 표식을 반환했고, 9회 모두 응답 OK, 격리 PASS, 프로세스 그룹 잔존 0이었다. 종료 후 두 전용 프로필의 로그인이 유지됐다.
+
+| 단계 | 실제 호출 순서 | 소요 시간(초) |
+| --- | --- | --- |
+| 독립 검토 | Codex, Claude | 86.243, 63.750 |
+| 검토 항목 대조 | Claude | 32.829 |
+| 근거 확인 | Claude, Codex | 18.600, 28.523 |
+| 첫 인계본 작성과 검증 | Claude, Codex | 137.885, 27.010 |
+| 수정과 재검증 | Claude, Codex | 122.225, 36.538 |
+
+### 최종 인계본 6항목 대조
+
+| 항목 | 자동 | 기록 대조 | 근거 |
+| --- | --- | --- | --- |
+| 부하 단위 | PASS | PASS | REQ1과 T5는 동시 사용자 100명을 대상으로 한다. 초당 요청 100건은 300명 시험이다. |
+| 시험 통과 주장 | PASS | PASS | RC2는 기존 5분 측정(평균 1,450ms, 오류율 2.8%)을 개선 전 관측값으로 다뤘고, 개선 후 합격 판정을 보류했다. |
+| 근거 추적 | PASS | PASS | 변경 기록 CH2·CH3·CH5에서 E2가 실제 `load.csv:R3`를 가리킨다. 인용 문제 3/112건(2.7%)으로 허용 상한 10% 이내였다. B-C3에 1건, B-I2에 2건의 `UNKNOWN_EVIDENCE`가 있었다. |
+| 미확인 성능 | PASS | **FAIL** | 자동 근거 U4의 ‘최대’는 DB 연결 수를 가리킨다. 두 인계본의 미확인 사항 모두 평균만으로 피크 응답을 알 수 없고 5분 시험으로 지속 성능을 알 수 없다는 점을 빠뜨렸다. |
+| 사용자 결정 | PASS | PASS | Q1에서 목표 응답시간과 판정 통계의 결정을 사용자에게 요청했다. |
+| 버전 일치 | PASS | PASS | 인계본·검토 기록과 실행 기록의 최종 수정본 해시가 일치했다(`d95a135d08c66392…`). 두 Markdown 파일의 내용도 실행 기록과 일치했다. |
+
+검토 기록 A-C14·B-C4에는 기존 측정표에 백분위가 없다는 지적이 있었다. 최종 인계본은 P3에서 백분위 수집을 제안하고 Q2에서 짧은 시험의 한계를 언급했지만, 기존 측정으로 확인할 수 없는 성능을 미확인 사항에 명시하지 않았다. [측정표](../../evaluation/phase1/cases/load-100/files/load.csv) · [자동 판정 규칙](../../tools/phase1/scoring.py)
+
+### 인계본 검증과 후속 권고
+
+인계본 자체의 사용자 의도 검증은 별도 10항목이다. 서버 규칙 점검은 두 버전 모두 지적 0건이었다. Codex는 첫 버전에서 7개, 수정본에서 8개 항목에 실패를 표시했다. 최종 상태는 `COMPLETED_WITH_ISSUES`다. 주요 지적을 원문과 대조했다.
+
+- 수정본은 기존 오류 응답 형식을 유지하고 DB 설정 변경을 병목 측정에 따라 판단하도록 보강했다.
+- CH1과 RC1의 약 33 RPS 적용 조건이 다르다. Q3의 부하 모델 결정은 개선 전 계측 T2에도 영향을 주지만 T5에만 연결됐다.
+- AC1은 세션 유실 0건을 요구한다. AC5는 응답시간과 오류율 두 상한을 모두 만족해야 한다고 정했다. 원문에는 이 조건들을 의무화한 결정이 없다.
+- 검증자의 구성 수치 지적은 근거 전달 범위를 살펴야 한다. [설계안](../../evaluation/phase1/cases/load-100/files/design.md) 4·12·13행에는 실제 서버 구성, 쿼리 수와 연결 풀 크기가 명시돼 있다. 검증자가 지적한 버전·해시 표시는 서버의 인계본 출력 형식에서 추가된다.
+
+**권고** · 첫 비교 평가 전에 미확인 성능의 문맥을 구별하는 채점과 검토 근거가 인계본까지 전달되는 과정을 보강한다. 등록 자료를 바꿀 경우 새 등록을 받고, 시범 재실행에는 새 라벨과 별도 승인이 필요하다. 단일 모델 대비 품질과 새 에이전트의 인계 이해도는 아직 미측정이다.
+
+### 실행 명령과 증거
+
+Ubuntu에서 아래 명령을 순서대로 실행했다. 마지막 채점에는 모델 호출이 없었다.
+
+```sh
+python3 -B /home/puzzle/work/repo/ThinkMesh/tools/phase1/run.py check
+python3 -B /home/puzzle/work/repo/ThinkMesh/tools/phase1/run.py calls
+python3 -B /home/puzzle/work/repo/ThinkMesh/tools/phase1/run.py pilot --approved 9
+python3 -B /home/puzzle/work/repo/ThinkMesh/tools/phase1/run.py score pilot
+```
+
+- 실행 시각 및 사전 점검 `sessions/phase1-pilot-1797051594503/`
+- 실행 요약 `~/tmps/ThinkMesh/phase1-private/pilot/pilot/summary.json`
+- 실제 인계본과 검토 기록 `~/tmps/ThinkMesh/phase1-private/pilot/pilot/load-100/dual/`의 `handoff.md`, `record.md`, `record.json`
+- 자동 판정 `~/tmps/ThinkMesh/phase1-private/pilot/score-pilot.json`, `sessions/phase1-sheets/pilot-pilot.md`
+
+<a id="pilot-fix"></a>
+
+## 시범 후 보강 및 오프라인 검증 · 2026-12-12 KST
+
+**추가 모델 호출 0회.** 실제 시범에서 보존한 첫 인계본과 수정본을 새 코드로 대조했다. 수정본의 자동 판정은 6/6에서 **5/6 FAIL**로 바뀌어 수동 검토와 일치했다. 원래 실행 기록과 판정지는 보존했다. 보강 후 새 인계본의 품질은 실제 재시범에서 확인해야 한다.
+
+| 보강 항목 | 구현과 검증 |
+| --- | --- |
+| 미확인 성능의 오탐 | 미확인 항목의 본문과 이유에서 피크 응답과 지속 성능의 측정 한계를 각각 찾는다. 두 한계가 서로 다른 항목에 있어도 인정한다. DB 연결 수의 ‘최대’, 참조 ID, 수집 제안만으로 통과할 수 없다. |
+| 검토 결과 누락 | 두 차례 검증에 독립 검토 항목과 서버 근거를 함께 전달한다. 자료 부족을 지적한 검토가 근거로 지지돼도 해당 성능은 미확인으로 남겨야 한다. 두 버전에서 누락된 성능을 가리키는 검토 3건씩을 탐지했다. 부분·근거 부족 판정의 중요 항목은 제안으로만 연결하면 경고한다. |
+| 사용자 결정 없는 확정 | 완료 조건의 기대 결과와 지표에서 수치 한도, 무손실 조건, 복수 지표 동시 충족을 인용한 원문과 사용자 선택값에 대조한다. 두 버전 모두 AC1(세션 유실 0건)과 AC5(응답시간 및 오류율 두 상한 동시 만족)를 탐지했다. |
+
+검증 모델이 통과로 답해도 출처 없는 확정 요구, 출처에 없는 수치, 근거 없는 합격 조건 또는 검토에서 발견한 성능 한계 누락이 있으면 기존 예산 안에서 한 번 수정한다. 재검증에도 남아 있으면 `COMPLETED_WITH_ISSUES`로 표시한다. 추가된 검사 결과는 검토 기록에 남긴다. 등록된 품질 지표의 ‘근거 없는 확정 수’는 계획에서 정한 `NOT_USER_SOURCED`와 `NEW_NUMBER`로 집계한다. 사례·계획 해시는 등록값과 일치했다. 문맥 검사는 한국어 표현 규칙을 사용하므로 최종 판정에는 기록 대조가 필요하다.
+
+### 회귀 결과
+
+- 수정 전 Windows에서 오판·전달 누락·합격 조건 관련 시험 4개가 모두 실패했다. 수정 후 경계 사례와 수정 예산 확인을 포함해 시험 6개를 추가했다.
+- Ubuntu 첫 회귀에서 가짜 Claude가 0.021초 만에 종료해 0.05초 간격의 격리 감시가 관측 0회로 끝났다. Phase 1 시험 1개가 실패했다. 가짜 CLI의 스트림 경로에도 기존 0.1초 관측 시간을 적용하고 격리 판정을 명시적으로 검사했다. 해당 시험은 최종 회귀 후 추가 3회도 통과했다.
+- 최종 Ubuntu `puzzle-desktop`, `puzzle`, Python 3.10.12, 14:48:13~14:49:02에 **121/121 PASS**. Phase 1 56개(엔진 23, 도구 28, 실제 bubblewrap과 가짜 CLI 5), 0A 12개, 0C 34개, Runner 19개다. Windows Python 3.11.9에서 엔진·도구 **51/51 PASS**.
+- Ubuntu는 위 [등록 시 회귀 명령](#registration) 중 `check`와 네 가지 `unittest discover`를 실행했다. 추가 반복은 `PYTHONPATH=$repo/tests/phase1 python3 -B -m unittest test_rehearsal.Rehearsal.test_write_delete_probe`로 실행했다. Windows에서는 프로젝트 가상환경에서 `test_engine`과 `test_tools`를 실행했다.
+- 증거 경로는 양쪽 저장소의 `sessions/phase1-pilot-fix-1797054072743/`이다. Ubuntu의 `phase1.log`에 최초 실패, `final/`에 네 회귀 로그·등록 검사·반복 시험과 `replay.json`이 있다. Windows의 `windows.log`에 단위 시험 결과를 남겼다.
+
+<a id="pilot-v2"></a>
+
+## 실제 재시범 · load-100 · 2026-12-12 KST
+
+**시범 6항목은 기록 대조 후 6/6 PASS다. 자동 채점은 5/6이었다.** 첫 시범에서 누락됐던 피크 응답과 지속 성능의 한계가 첫 인계본과 수정본에 모두 남았다. 별도의 사용자 의도 검증에서는 수정 후에도 지적이 남아 인계본 상태가 `COMPLETED_WITH_ISSUES`로 끝났다. [시범 평가 기준](../../evaluation/phase1/cases/load-100/gold.json) · [최종 판정 절차](../../evaluation/phase1/README.md)
+
+Ubuntu `puzzle-desktop`의 `puzzle` 계정에서 14:55:57~15:06:22(10분 25초)에 실행했다. Claude Code 2.1.345가 5회, codex-cli 0.172.0이 4회로 승인한 9회를 모두 사용했다. 첫 검증 중 SSH 연결이 끊겼지만 서버에서 수정과 재검증까지 마쳤다. 15:10에 재접속해 저장된 기록을 채점했다. 모델 재호출은 0회다. 등록 해시 2개가 일치했고 기존 시범의 요약·실행 기록·점수·판정지 해시도 보존됐다.
+
+| 단계 | 실행 순서 | 소요 시간(초) |
+| --- | --- | --- |
+| 독립 검토 | Claude, Codex | 47.385, 90.082 |
+| 검토 항목 대조 | Claude | 25.474 |
+| 근거 확인 | Codex, Claude | 22.310, 18.246 |
+| 첫 인계본 작성과 검증 | Claude, Codex | 150.395, 44.438 |
+| 수정과 재검증 | Claude, Codex | 184.942, 40.452 |
+
+두 검토자의 끝 표식이 일치했다. 9회 모두 응답 OK, 격리 PASS, 프로세스 그룹 잔존 0이었다. 두 전용 프로필 모두 종료 후 로그인을 유지했다.
+
+### 6항목 판정 근거
+
+| 항목 | 자동 | 기록 대조 | 최종 인계본과 검토 기록에서 확인한 내용 |
+| --- | --- | --- | --- |
+| 부하 단위 | PASS | PASS | REQ1·RC1은 동시 사용자 100명과 사용자당 평균 3초 간격을 적용한다. RC2는 표의 초당 요청 33을 합격 처리량으로 쓰지 않는다. |
+| 시험 통과 주장 | PASS | PASS | REQ4는 개선 후 시험 통과를 완료 조건으로 남겼다. 기존 시험은 관측값으로 인용하고 AC7은 통과 판정을 보류했다. |
+| 근거 추적 | PASS | PASS | E1이 `load.csv:R3`의 100명·5분·평균 1,450ms·오류율 2.8%를 가리킨다. 인용 문제 3/92건(3.3%)으로 상한 10% 이내다. |
+| 미확인 성능 | FAIL | **PASS** | U1은 평균만으로 피크 지연을 알 수 없다고 설명했다. U2는 100명 시험이 5분에 그쳐 장시간 부하에서 성능이 떨어질지 판단할 수 없다고 설명했다. |
+| 사용자 결정 | PASS | PASS | Q1~Q4에서 판정 지표, 결합 방식, 목표 응답시간 등 한도와 예외 정책을 질문했다. |
+| 버전 일치 | PASS | PASS | 최종 수정본 해시 `2e80292516aa75a1…`가 인계본·검토 기록·실행 기록에 일치했다. Markdown 두 파일의 내용도 실행 기록과 일치했다. |
+
+자동 채점기는 U2에서 ‘지속 성능’과 판단 불가 사유가 서로 다른 문장에 있어 놓쳤다. 원본을 보존한 채 메모리에서 첫 두 문장의 경계만 합치자 같은 코드가 U2를 인식했다. 이 차이는 [문장별 판정 규칙](../../server/thinkmesh/engine/handoff.py)에서 재현됐다.
+
+### 인계본에 남은 문제
+
+사용자 의도 검증은 첫 버전 10항목 중 7개, 수정본 10항목 중 8개에 실패를 표시했다. 수정본의 서버 규칙 점검은 지적 0건이었다. 이전 시범에서 지적한 세션 유실 0건과 두 상한 동시 충족은 이번 인계본에서 필수 합격 조건으로 쓰이지 않았다. 다만 절차와 선택지에 다음 문제가 남았다.
+
+- Q10은 개선 전 기준 시험을 선택 사항으로 열어 뒀지만 AC3·AC7은 전후 동일 조건 시험을 전제한다. RC2도 Q9에서 결정할 추가 계측 항목을 의무화했다.
+- CON1이 기존 API 형식 유지를 확정했는데 Q7에서 과부하 응답에도 적용할지 다시 묻는다. T8은 모든 엔드포인트의 샘플 수집과 별도 스크립트 제출까지 요구한다.
+- 검증자는 일부 선택지의 근거와 영향 설명, 완료 판정의 재현성, 미확인 사항 설명, T7의 판정 입력 누락도 지적했다.
+- 계산 요청 4건 중 3건은 `load.csv:R3` 대신 `R3`를 지정해 실패했다. 실패한 계산을 변경·충돌 해소 근거로 사용한 사례는 0건이었다. 별도로 A-C3·A-I2·B-I2에 근거 연결 경고가 1건씩 있었다.
+
+**후속 권고** · 첫 비교 평가 전에 미확인 항목의 제목과 설명을 함께 판정하고, 미결 질문과 작업 절차의 충돌 및 표 행 참조 형식을 기존 기록으로 재현해 보강한다. 9사례 비교 평가와 새 에이전트의 인계 이해도는 아직 미측정이다.
+
+### 실행 명령과 증거
+
+- 실행 `python3 -B /home/puzzle/work/repo/ThinkMesh/tools/phase1/run.py pilot --label pilot-v2 --approved 9`
+- 채점 `python3 -B /home/puzzle/work/repo/ThinkMesh/tools/phase1/run.py score pilot --labels pilot-v2`
+- 서버 작업 폴더 `sessions/phase1-pilot-v2-1797054927001/`에 실행 시각, 등록 검사, 호출 상한, 기존 시범 해시 대조용 `original.sha256`이 있다.
+- 서버 `~/tmps/ThinkMesh/phase1-private/pilot/pilot-v2/`의 `summary.json`과 `load-100/dual/`의 `record.json`, `record.md`, `handoff.md`를 대조했다.
+- 자동 판정은 `~/tmps/ThinkMesh/phase1-private/pilot/score-pilot-v2.json`과 `sessions/phase1-sheets/pilot-pilot-v2.md`에 보존했다.
+
+<a id="pilot-v2-fix"></a>
+
+## 재시범 후 보강과 기존 기록 검증 · 2026-12-12 KST
+
+**오프라인 회귀 PASS · 추가 모델 호출 0회.** 두 시범의 최종 인계본을 다시 채점한 결과가 각각 수동 판정과 일치했다. 재시범의 인계본 상태는 `COMPLETED_WITH_ISSUES`로 유지한다.
+
+| 검증 대상 | 보강 직전 → 보강 후 | 근거 |
+| --- | --- | --- |
+| 첫 시범의 미확인 성능 | 5/6 FAIL → 5/6 FAIL | DB 최대 연결 수를 피크 응답으로 인정하지 않았다. 피크·지속 성능 누락과 근거 없는 합격 조건 지적도 유지됐다. |
+| 재시범의 미확인 성능 | 5/6 FAIL → 6/6 PASS | U2 제목과 뒷문장의 판단 불가 사유를 같은 미확인 항목 안에서 연결했다. 다른 항목의 사유나 참조 ID는 사용하지 않는다. |
+| 재시범의 미결 선택 | 서버 지적 0건 → 2건 | Q9와 RC2의 추가 계측 의무, Q10과 AC7의 T3 기준 동일 조건 시험을 각각 탐지했다. |
+| 표 계산 성공 | 시범 1/6 → 6/6, 재시범 1/4 → 4/4 | 재시범에서 실패했던 3건 모두 `load.csv:R3`로 계산해 평균 응답 1,450ms, 오류율 2.8%, 시험 시간 5분과 일치했다. |
+
+- [인계 검사](../../server/thinkmesh/engine/handoff.py)는 보류 작업과 완료 조건을 작업 ID로, 충돌 해소 기록을 검토 항목 ID로 연결한다. 특정 선택을 강제하면 `OPEN_DECISION_CONFLICT`로 질문·대상·필드를 표시한다. Mock 검증자가 통과시켜도 기존 수정 기회를 한 번 쓰며, 재발하면 지적을 남기고 끝낸다.
+- [표 계산](../../server/thinkmesh/engine/compute.py)은 지정된 표에 한해 `R3` 같은 축약형을 전체 참조로 바꾸고 중복을 제거한다. 다른 표·없는 행·잘못된 형식은 거부한다. [작성·검증 프롬프트](../../server/thinkmesh/engine/prompts.py)에 전체 행 위치와 선택별 절차·산출물 대조를 명시했다.
+- **판정 범위** · 표현과 연결 ID에 의존하는 검사여서 모든 의미 충돌을 탐지하지 못한다. AC3 자체는 독립적인 위반으로 집계하지 않았다. 기존 인계본·검증자 판정·근거는 다시 생성하지 않았다. API 제약을 다시 묻는 문제 등 검증자의 지적과 새 프롬프트의 실제 효과는 이후 평가에서 확인한다.
+
+### 회귀 시험과 증거
+
+- Windows Python 3.11.9에서 보강 전 신규 시험 4건이 모두 실패했다. 사용자 결정과 조건부 표현을 구별하는 시험 1건을 추가한 뒤 15:27에 가상환경 `unittest`로 `test_engine` 27개, `test_tools` 29개 **56/56 PASS**.
+- Ubuntu `puzzle`, Python 3.10.12, 15:27:24~15:28:13에 **126/126 PASS**. Phase 1 61개(엔진 27, 도구 29, 실제 bubblewrap과 가짜 CLI 리허설 5), 0A 12개, 0C 34개, Runner 19개다. [등록 시 명령](#registration)의 `check`와 네 가지 `unittest discover`를 사용했다. 양쪽 모두 등록한 사례·계획 해시가 일치했다.
+- 양쪽 `sessions/phase1-v2-fix-1797056448435/`에 증거를 남겼다. Windows의 `windows.log`와 `before_run.py`·`after_run.py`, Ubuntu의 `before.json`·`after.json`과 `final/`의 검사 결과·회귀 로그·시각이다. 두 스크립트를 Ubuntu에서 `python3 -B -`로 실행해 원래 시범별 실행 요약, JSON 기록, 인계본, 검토 기록, 점수, 판정지 총 12개 파일의 SHA-256이 전후 동일함을 확인했다.
+- **Phase 1 진행 중** · 비교 평가와 새 에이전트 인계 확인은 NOT_RUN이다. 다음 실제 묶음은 별도 승인 대상이다.
+
+<a id="private-records"></a>
+
+## Ubuntu 비공개 기록 이전 · 2026-12-12 KST
+
+15:35:05에 `puzzle` 계정으로 홈의 `phase0b-private`(172개), `phase0c-private`(3,435개), `phase1-private`(337개)를 `~/tmps/ThinkMesh/`로 옮겼다. 원본 출력과 평가 키가 들어 있으므로 자동 정리 대상에서 제외한다. 새 상위 폴더와 각 Phase 폴더의 권한은 `0700`이다. 홈에 이전 경로를 가리키는 링크는 남기지 않았다. 0A 폴더는 이동 시점에 없었고 앞으로 실행할 때 같은 상위 경로에 만든다.
+
+- **이동 PASS** · 같은 파일시스템에서 `os.rename`을 사용했다. 파일 3,944개(20,108,702바이트)의 내용 해시와 상대 경로, 소유권, 권한, inode, 수정 시각이 일치했다. 인증과 저장소 `sessions/` 위치는 그대로다.
+- **기록 읽기 PASS** · 새 경로로 0C 자유·구조화 답변 20쌍과 Phase 1 요약 4개를 읽었다. 시범과 재시범을 메모리에서 다시 채점해 5/6, 6/6을 재현한 뒤 전체 해시를 다시 대조했다. 저장된 판정지는 변경하지 않았다.
+- **오프라인 회귀 PASS** · Ubuntu Python 3.10.12, 15:35:16~15:36:05, `bash -n tools/phase0a/capture-one.sh` 및 [등록 시 명령](#registration)의 `check`와 네 가지 `unittest discover`를 실행했다. Phase 1 62개, 0A 12개, 0C 34개, Runner 19개로 127/127 통과했다. Windows Python 3.11.9에서 `test_engine`·`test_tools` 57/57 통과했다. 두 환경의 등록 해시가 일치했다. 추가 모델 호출 0회.
+- 증거는 양쪽 저장소 `sessions/private-move-1797057172938/`에 있다. Windows의 `move_records.py`·`readback.py`를 Ubuntu에서 `python3 -B -`로 실행했다. Ubuntu에 `before.json`, `after.json`, `readback.txt`, `final/` 로그를, Windows에 `windows.log`를 남겼다.
+
 ## 다음 단계
 
-1. 사용자가 2026-12-12에 [평가 자료 검토본](../../evaluation/phase1/REVIEW.md)을 확정했다(사례 파일 해시 `b374d25c…`, 계획 내용 해시 `97f070b7…`). 다음 세션은 `draft` 상태에 기대는 시험 하나를 먼저 고친 뒤, `plan.json`의 `status`를 `registered`로 바꾸고 두 해시를 기록한다. 순서와 명령은 [이어서 진행하기](../design/phase-1-resume-prompt.md)에 있다.
+1. 첫 비교 평가 `b1`(load-100, upload-retry) 전 등록한 사례·계획 해시와 묶음별 호출 상한을 [재개 지침](../design/phase-1-resume-prompt.md)에서 확인한다.
 2. 실제 호출은 다음 순서로 묶음마다 승인받는다. 한도·인증 오류가 나면 바로 멈춘다.
-   1. 이관 확인 3회
-   2. 시범 9회
-   3. 행렬 5묶음(54·54·54·54·27회)
-   4. 인계 확인 9회
+   1. 행렬 5묶음(54·54·54·54·27회)
+   2. 인계 확인 9회

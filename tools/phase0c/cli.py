@@ -22,7 +22,7 @@ from thinkmesh.common.process import RunStatus  # noqa: E402
 import check  # noqa: E402
 import real_probe  # noqa: E402
 import sandbox_probe  # noqa: E402
-from session_workspace import sessions_dir  # noqa: E402
+from session_workspace import private_records_root, sessions_dir  # noqa: E402
 
 import schemas  # noqa: E402
 from errors import Stop  # noqa: E402,F401
@@ -59,7 +59,7 @@ def real_ctx():
     """The target-host context: puzzle's ThinkMesh profiles and the official CLIs on PATH."""
     home = Path.home()
     binaries = {p: shutil.which(p) for p in PROVIDERS}
-    return Ctx(repo=ROOT, home=home, private_root=home / "phase0c-private", sessions=sessions_dir(),
+    return Ctx(repo=ROOT, home=home, private_root=private_records_root() / "phase0c-private", sessions=sessions_dir(),
                binaries=binaries, profiles={p: home / ".local/share/thinkmesh/providers" / p for p in PROVIDERS},
                preflight=sandbox_probe.sandbox_preflight, date=datetime.now(real_probe.KST).date().isoformat())
 

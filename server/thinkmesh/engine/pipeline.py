@@ -190,24 +190,30 @@ async def _run(bundle, plan, caller, date, seed, title, rec):
 
 
 async def _check_and_finalize(ask, bundle, rec, first, items, relations, verdicts, pool, date, title, lead, validator):
+    """Allow one correction for validation failures and mandatory server findings."""
     draft_block = bundle.header()
     revisions = [first]
 
     def check(rev):
+        """Store server findings and the matching revision digest together."""
         found = handoff.server_findings(rev, bundle, items, relations, verdicts, pool)
         rec["server_findings"].append(found)
         rec["revision_hashes"].append(handoff.revision_hash(rev))
         return found
 
     async def validate(rev, found, n):
+        """Validate each revision against the same review items and evidence used for synthesis."""
         meta = {"title": title, "revision": n, "sha256": handoff.revision_hash(rev), "status_line": "검증 중"}
-        res = await ask("validate", validator, prompts.validate(date, draft_block, handoff.render_handoff(rev, meta),
-                                                                rev, found, verdicts), schemas.VALIDATE)
+        prompt = prompts.validate(date, draft_block, handoff.render_handoff(rev, meta), rev, found, verdicts,
+                                  items.values(), pool.items.values())
+        res = await ask("validate", validator, prompt, schemas.VALIDATE)
         rec["validations"].append(res["payload"] if res["code"] == "OK" else {"error": res["code"]})
         if res["code"] != "OK":
             rec["degradations"].append(f"validate r{n} {res['code']}")
             return None
         fails = [c for c in res["payload"]["checks"] if c["status"] == "fail"]
+        fails.extend({"item": issue["item"], "reason": issue["finding"]}
+                     for issue in found if issue["code"] in handoff.REQUIRED_FIXES)
         return res["payload"]["overall"] == "pass" and not fails, fails
 
     found = check(first)
@@ -216,6 +222,7 @@ async def _check_and_finalize(ask, bundle, rec, first, items, relations, verdict
     if outcome is not None and outcome[0]:
         validated = 1
     elif outcome is not None:
+        rec["revision_requested"] = True
         failures = outcome[1] or [{"item": 0, "reason": "validator returned overall fail"}]
         res = await ask("revise", lead, prompts.revise(date, draft_block, first, failures, found, items, verdicts,
                                                        list(pool.items.values())), schemas.REVISE)

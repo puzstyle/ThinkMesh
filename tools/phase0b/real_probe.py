@@ -23,7 +23,7 @@
     python3 tools/phase0b/real_probe.py {toolblock|concurrency} {claude|codex} --approved 3
     python3 tools/phase0b/real_probe.py toolblock claude --only read_secret --approved 1
 
-Every call is recorded under ~/phase0b-private/<provider>/<study>/NN/ (with
+Every call is recorded under ~/tmps/ThinkMesh/phase0b-private/<provider>/<study>/NN/ (with
 --only: <study>-<probe>/), outside Git. A study directory is never reused and
 nothing is retried.
 """
@@ -50,7 +50,7 @@ sys.path.insert(0, str(ROOT / "server"))
 sys.path.insert(0, str(ROOT / "tools" / "phase0a"))
 from thinkmesh.common.process import RunSpec, RunStatus, run  # noqa: E402
 sys.path.insert(0, str(ROOT / "tools"))
-from session_workspace import sessions_dir  # noqa: E402
+from session_workspace import private_records_root, sessions_dir  # noqa: E402
 import image_instruction  # noqa: E402
 import read_context  # noqa: E402
 import sandbox_probe  # noqa: E402
@@ -884,7 +884,7 @@ async def main_async(study, provider, only, expected, fixture_dir=None, run_labe
     if not profile.is_dir():
         sys.exit("target profile is missing")
     label = only or run_label
-    series = Path.home() / "phase0b-private" / provider / (f"{study}-{label}" if label else study)
+    series = private_records_root() / "phase0b-private" / provider / (f"{study}-{label}" if label else study)
     if series.exists():
         sys.exit(f"{series} already used; a rerun needs a new decision")
     env = clean_env(provider, profile)

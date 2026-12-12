@@ -14,7 +14,7 @@
     python3 tools/phase0c/run.py fill q1 --set P03=X,P07=SAME --note "..."      the user's rulings
     python3 tools/phase0c/run.py fill value --set Q01:1=2,Q01:3=1 --note "..."
 
-Records go to ~/phase0c-private/ (outside Git). A record directory is never reused, nothing is
+Records go to ~/tmps/ThinkMesh/phase0c-private/ (outside Git). A record directory is never reused, nothing is
 retried, and a stop code (limit, auth, timeout, tool use, isolation) ends the batch at once.
 Blind sheets for the user go to sessions/phase0c-sheets/; their unblinding keys stay private.
 """
@@ -22,6 +22,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import secrets
 import sys
 import tempfile
@@ -615,4 +616,5 @@ def main():
 
 
 if __name__ == "__main__":
+    os.umask(0o077)
     sys.exit(main())

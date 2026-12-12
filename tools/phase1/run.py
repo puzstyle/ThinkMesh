@@ -11,7 +11,7 @@
     python3 tools/phase1/run.py handoff-check --labels b1,b2,b3,b4,b5 --approved 9
     python3 tools/phase1/run.py score pilot | score matrix --labels b1,b2    first verdicts, no call
 
-Records go to ~/phase1-private/ (outside Git). A record directory is never reused, nothing is retried,
+Records go to ~/tmps/ThinkMesh/phase1-private/ (outside Git). A record directory is never reused, nothing is retried,
 and a stop code (limit, auth, timeout, tool use, isolation) ends the batch at once. Real calls refuse
 while evaluation/phase1/plan.json is a draft. Review sheets for reading the first verdicts go to
 sessions/phase1-sheets/.
@@ -20,6 +20,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -177,7 +178,7 @@ def _save_record(folder, rec):
 
 
 async def run_batch(ctx, study, label, cases, approved, conditions=None):
-    """Run every case under every chosen condition. Records: ~/phase1-private/<study>/<label>/<case>/<condition>/."""
+    """Run every case under each chosen condition in its own private study and label directory."""
     plan_json = evalset.load_plan()
     known = plan_json["studies"]["matrix"]["cases"]
     if not LABEL.match(label) or not cases or len(set(cases)) != len(cases) or any(c not in known for c in cases):
@@ -613,4 +614,5 @@ def main():
 
 
 if __name__ == "__main__":
+    os.umask(0o077)
     sys.exit(main())
