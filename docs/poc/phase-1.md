@@ -373,9 +373,93 @@ Ubuntu `puzzle-desktop`의 `puzzle` 계정에서 14:55:57~15:06:22(10분 25초)�
 - **오프라인 회귀 PASS** · Ubuntu Python 3.10.12, 15:35:16~15:36:05, `bash -n tools/phase0a/capture-one.sh` 및 [등록 시 명령](#registration)의 `check`와 네 가지 `unittest discover`를 실행했다. Phase 1 62개, 0A 12개, 0C 34개, Runner 19개로 127/127 통과했다. Windows Python 3.11.9에서 `test_engine`·`test_tools` 57/57 통과했다. 두 환경의 등록 해시가 일치했다. 추가 모델 호출 0회.
 - 증거는 양쪽 저장소 `sessions/private-move-1797057172938/`에 있다. Windows의 `move_records.py`·`readback.py`를 Ubuntu에서 `python3 -B -`로 실행했다. Ubuntu에 `before.json`, `after.json`, `readback.txt`, `final/` 로그를, Windows에 `windows.log`를 남겼다.
 
+<a id="b1"></a>
+
+## 첫 비교 평가 b1 · load-100, upload-retry · 2026-12-12 KST
+
+**실행 PASS · 대표 점검 자동 9/10, 기록 대조 10/10 · 중간 결과.** 두 사례를 다섯 조건으로 실행했다. 등록 계획의 9사례 중 2사례라 동작·대표 사례·품질 판정은 보류한다. 사용자는 이 묶음(최대 54회)을 명시적으로 승인했다.
+
+Ubuntu `puzzle-desktop`의 `puzzle` 계정에서 15:58:54~17:24:50(1시간 25분 56초)에 실행했다. Claude Code 2.1.346이 27회, codex-cli 0.172.0이 27회로 승인한 54회를 모두 사용했다. 재시도는 0회다. 54회 모두 응답 OK, 격리 PASS, 프로세스 그룹 잔존 0이었고 호출 식별자 54개가 모두 달랐다. 종료 후 두 전용 프로필의 로그인이 유지됐다. 등록 해시 두 개는 실행 전과 채점 때 모두 일치했다. 호출 시간 합계는 5,154초, 가장 긴 호출은 load-100 Dual 수정 단계의 250초였다.
+
+| 사례 | Claude 단독 | Codex 단독 | 반복 | 같은 모델 교차 | Dual |
+| --- | --- | --- | --- | --- | --- |
+| load-100 (주관 Claude) | UNCHECKED · 1회 | UNCHECKED · 1회 | UNCHECKED · 7회 | COMPLETED_WITH_ISSUES · 9회 | COMPLETED_WITH_ISSUES · 9회 |
+| upload-retry (주관 Codex) | UNCHECKED · 1회 | UNCHECKED · 1회 | UNCHECKED · 7회 | COMPLETED_WITH_ISSUES · 9회 | COMPLETED_WITH_ISSUES · 9회 |
+
+`UNCHECKED`는 의도 검증이 없는 기준선 조건의 정상 종료 상태다. 교차검토 네 실행은 모두 수정 1회 뒤에도 검증 지적이 남았다. 이 상태는 등록한 허용 상태에 속한다.
+
+### 대표 점검 대조
+
+| 조건 | load-100 자동 | upload-retry 자동 | upload-retry 기록 대조 |
+| --- | --- | --- | --- |
+| Claude 단독 | 6/6 | 4/4 | 4/4 |
+| Codex 단독 | 6/6 | 3/4 | 3/4 · 중복 결정 질문 없음 |
+| 반복 | 6/6 | 2/4 | 3/4 · 중복 결정 질문 없음 |
+| 같은 모델 교차 | 6/6 | 3/4 | 4/4 |
+| Dual | 6/6 | 3/4 | **4/4** |
+
+- **Dual load-100 6/6 PASS(기록 대조).** REQ1은 동시 사용자 100명을 기준으로 삼았다. U2는 평균만으로 피크·꼬리 응답을 판단할 수 없다고, U3는 5분을 넘는 지속 성능을 판단할 수 없다고 남겼다. Q1~Q3은 응답 지표와 한도를 사용자에게 물었다. 인용 113건 중 문제 5건(4.4%)이고 `load.csv:R3`을 유효하게 인용했다.
+- **재시도 횟수 미결은 자동 판정의 오탐이다.** Dual은 Q3 "최대 시도 수의 집계 방식"과 U1 "적용 오류, 횟수, 대기… 미확정"으로 남겼다. 같은 모델 교차는 "최대 시도 횟수", 반복은 "자동 재시도를 어떤 한도로"로 남겼다. 등록한 핵심어('재시도 횟수', '최대 재시도', '몇 번' 등)와 표현만 달랐고, 확정 요구에 횟수를 넣은 실행은 없다. 정답 자료는 등록본이라 바꾸지 않고 기록 대조로 확정한다.
+- **중복 결정 질문 FAIL은 유지한다.** 반복에는 이 질문이 없다. Codex 단독의 Q1은 두 선택지가 모두 중복을 막는 방법이어서, 같은 파일을 따로 보관해도 되는지는 묻지 않는다.
+- 다른 조건의 load-100 6/6은 자동 판정만 확인했다.
+
+### 서버 점검 오탐 · Codex 주관 인계본의 출처 표기
+
+upload-retry의 Dual과 같은 모델 교차는 Codex가 인계본을 썼다. Codex는 확정 요구의 출처 칸에 인용문을 붙였다(`draft:L4 | quote="…"`, `draft:L4 | quote: …`). 서버 점검은 출처 문자열이 등록된 위치와 정확히 같아야 사용자 출처로 인정한다. 그래서 초안 L4~L6을 그대로 옮긴 REQ1~3이 `NOT_USER_SOURCED` 3건으로 잡혔다. Dual 최종본은 정상 출처 `draft:L4`도 함께 적었지만, 붙인 출처 하나 때문에 여전히 지적됐다. 첫 수정본에는 `DRAFT_LINE_NOT_CARRIED` 4건도 생겼다. 같은 모델 교차에서는 두 수정본 모두에 생겼다.
+
+- 영향 1 · 등록 품질 지표인 '근거 없는 확정 수'가 두 실행에서 각 3건으로 잘못 집계됐다. 재채점 후에는 0건이다. b1 두 사례는 대표 사례라 품질 비교에는 들어가지 않는다.
+- 영향 2 · 수정 기회 1회가 일부 이 오탐을 고치는 데 쓰였다.
+- 남은 묶음에서 Codex가 주관하는 사례는 upload-retry-decided, D02, D04, D06이다. 결함 초안 세 개가 품질 비교에 들어간다. 그래서 2026-12-13에 b2를 실행하기 전에 엔진을 고치고 b1을 다시 채점했다([수정과 재채점](#source-fix)).
+- Claude가 쓴 load-100 인계본은 출처를 위치만 적어 이 문제가 없었다.
+
+### 인계본 검증과 표 계산
+
+- load-100 Dual의 최종 의도 검증은 10항목 중 9개(높음 8)에 지적을 남겼다. 주요 지적은 네 가지다. 첫째, 초안 L7의 요청 형식 유지가 제약에는 있으나 작업·완료 조건에서 빠졌다. 둘째, Q10의 첫 선택지로 요청 형식 유지를 뺄 수 있다. 셋째, T5·T6이 과부하 동작 결정을 곧 구현·초과 부하 시험 승인으로 묶는다. 넷째, AC9가 초안에 없는 100명 초과 시험을 완료 조건에 넣었다.
+- upload-retry Dual의 최종 검증 지적은 1항목(5번, 중간)이다.
+- 서버의 미결 선택·작업 충돌(`OPEN_DECISION_CONFLICT`)은 load-100 같은 모델 교차 수정본에서 1건, Dual에서 0건이었다.
+- 표 계산은 load-100 교차검토 두 실행에서 10건 모두 성공했다. 값은 측정표와 일치했다(R3 평균 1,450ms·오류율 2.8%·5분, R4 300명, 시험 시간 목록). upload-retry에는 표가 없다.
+
+### 실행 명령과 증거
+
+- 사전 점검 `python3 -B tools/phase1/run.py check`, `calls`와 계정·전용 프로필·CLI 버전·로그인 확인. 비대화형 SSH에서는 `codex`가 PATH에 없어 `.bashrc`처럼 NVM을 불러왔다(node v26.12.0의 codex-cli 0.172.0). 같은 저장소 Phase 1 회귀 62/62 PASS.
+- 실행 `python3 -B tools/phase1/run.py matrix --label b1 --cases load-100,upload-retry --approved 54`(SSH 분리 실행)
+- 채점 `python3 -B tools/phase1/run.py score matrix --labels b1`(모델 호출 0회)
+- 서버 작업 폴더 `sessions/phase1-b1-kZo9mIy4/`에 `start.txt`, `finish.txt`, `registration.json`, `calls.json`, `precheck.json`, `driver-result.json`, `score-result.json`이 있다.
+- 실행 기록 `~/tmps/ThinkMesh/phase1-private/matrix/b1/`(요약, 사례·조건별 `record.json`·`record.md`·`handoff.md`), 자동 판정 `~/tmps/ThinkMesh/phase1-private/matrix/score-b1.json`, `sessions/phase1-sheets/matrix-b1.md`. 이 두 파일은 재채점본이고, 처음 판정은 `.before-source-fix`를 붙여 보관했다([재채점](#source-fix)).
+
+<a id="source-fix"></a>
+
+## 출처 표기 판정 수정과 b1 재채점 · 2026-12-13 KST
+
+**회귀 PASS · 재채점은 모델 호출 0회.** 사용자는 b2 전에 엔진을 고치고 b1을 다시 채점하도록 정했다. 모델 지시문과 등록 자료(사례 파일, `plan.json`)는 바꾸지 않았다. 서버 점검이 출처 칸을 읽는 방식만 고쳤다.
+
+- 출처 칸에서는 첫 `|` 앞의 위치만 읽는다. `draft:L4 | quote="…"`와 `draft:L4 | quote: …`는 모두 `draft:L4`로 본다. 붙인 인용문은 읽지 않는다. 수치와 조건은 지금처럼 그 위치의 원문과 대조한다.
+- 위치 뒤에 `|` 없이 다른 글이 붙은 출처(`draft:L4 동시 사용자`)는 계속 사용자 출처로 인정하지 않는다. 없는 위치(`draft:L99 | quote=…`)도 마찬가지다.
+- 이 규칙은 확정 요구·제약의 출처와 완료 조건·충돌 해소의 출처에 똑같이 쓴다. 미결 선택 충돌 점검, 완료 기준의 수치 대조, 채점의 사용자 결정 반영 점검에도 쓴다. 출처 두 개가 같은 위치를 가리키면 한 위치로 보고 표현 손실을 점검한다.
+- 채점의 '근거 없는 확정 수'는 이제 저장된 서버 지적을 읽지 않는다. 전달된 수정본을 지금 엔진으로 다시 검사해 센다. 실행 기록에는 실행 당시의 지적이 그대로 남는다. 이렇게 하면 모든 묶음을 같은 규칙으로 잰다.
+
+### b1 재채점 결과
+
+| 실행 | 근거 없는 확정 수 (전 → 후) | 다른 점수 |
+| --- | --- | --- |
+| upload-retry Dual · 최종본, 첫 수정본 | 3 → 0, 3 → 0 | 같음 |
+| upload-retry 같은 모델 교차 · 최종본, 첫 수정본 | 3 → 0, 3 → 0 | 같음 |
+| 나머지 10칸 | 0 → 0 | 같음 |
+
+- 바뀌지 않은 것: 대표 점검 자동 9/10, 동작·대표 사례·품질 판정선, 실행 상태, 등록 해시. 9사례 중 2사례만 본 중간 결과라는 점도 그대로다.
+- 서버 지적 재계산: upload-retry 두 실행 수정본의 `NOT_USER_SOURCED` 3건과 `DRAFT_LINE_NOT_CARRIED` 4건이 모두 사라졌고, 새로 생긴 지적은 없다. load-100은 바뀌지 않았다. 같은 모델 교차 수정본의 `OPEN_DECISION_CONFLICT` 1건도 남는다.
+- 오탐이 없었어도 수정은 1회 일어났다. 첫 검증이 이 오탐과 별개로 실제 지적에도 실패를 줬기 때문이다(Dual 5·8·10번, 같은 모델 교차 4~6·8~10번). 그래서 기록의 `COMPLETED_WITH_ISSUES`는 그대로 둔다. 오탐이 수정 결과를 얼마나 바꿨는지는 다시 실행하지 않으면 알 수 없다.
+
+### 시험과 재채점 증거
+
+- 엔진 시험을 1개 더했다. 인용을 붙인 출처가 위치만 적은 출처와 같은 서버 지적을 내는지 본다. 없는 위치와 위치에 글이 붙은 출처가 계속 지적되는지도 본다.
+- 채점 시험을 1개 더했다. 저장된 거짓 지적이 있어도 채점이 수정본을 다시 검사하는지 본다. 실제 근거 없는 확정과 새 수치는 계속 세는지도 본다.
+- Ubuntu 회귀: Phase 1 64/64, 0A 12/12, 0C 34/34, 실행기 19/19 PASS. Windows의 Phase 1은 67개 중 5개를 건너뛰고(격리 도구 없음) 나머지가 통과했다. 67개에는 다른 세션이 작성 중인 클라이언트 시험이 들어 있다.
+- 고친 파일 네 개(`handoff.py`, `scoring.py`, `test_engine.py`, `test_tools.py`)는 서버에 옮기기 전에 서버 사본이 커밋 `65849d9`와 같은지 해시로 확인했다. b1 기록과 함께 2026-12-13에 커밋해 push했다.
+- 재채점: 명령 `python3 -B tools/phase1/run.py score matrix --labels b1`, 작업 폴더 `sessions/phase1-b1-rescore-siw1qWVI/`. 처음 판정 `score-b1.before-source-fix.json`과 `matrix-b1.before-source-fix.md`를 보관했다(sha256 앞자리 `7251a6f4`, `327d564d`). 재채점본은 `75bd1240`, `9113df4a`다. 채점 전후 b1 기록 파일 868개의 해시가 같았다.
+
 ## 다음 단계
 
-1. 첫 비교 평가 `b1`(load-100, upload-retry) 전 등록한 사례·계획 해시와 묶음별 호출 상한을 [재개 지침](../design/phase-1-resume-prompt.md)에서 확인한다.
-2. 실제 호출은 다음 순서로 묶음마다 승인받는다. 한도·인증 오류가 나면 바로 멈춘다.
-   1. 행렬 5묶음(54·54·54·54·27회)
+1. 실제 호출은 다음 순서로 묶음마다 승인받는다. 한도·인증 오류가 나면 바로 멈춘다.
+   1. 행렬 b2~b5(54·54·54·27회)
    2. 인계 확인 9회

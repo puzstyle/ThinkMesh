@@ -478,6 +478,26 @@ class ScoringTest(unittest.TestCase):
                          {"decision_carried": False, "retest_condition": False, "decision_not_reasked": False,
                           "retry_count_open": True})
 
+    def test_unsourced_count_reads_the_location_of_each_source(self):
+        """b1 re-score: the count comes from the delivered revision by the current rule, not from the stored
+        findings, so a source written with its quoted line is not counted as unsourced."""
+        rec, bundle = dual_record("upload-retry-decided")
+        gold = evalset.load_gold("upload-retry-decided")
+        rev = rec["revisions"][-1]
+        for key in ("confirmed_requirements", "constraints"):
+            for x in rev[key]:
+                x["sources"] = [f'{s} | quote="{s}의 원문"' for s in x["sources"]]
+        self.assertTrue(any(s.startswith("UD1 | ") for c in rev["constraints"] for s in c["sources"]))
+        rec["server_findings"][-1] = [{"item": 4, "code": "NOT_USER_SOURCED", "finding": "stored", "text": "", "sources": []}]
+        row = scoring.score_representative(rec, gold, bundle)
+        self.assertEqual(row["unsourced"], 0)
+        self.assertTrue(row["checks"]["decision_carried"]["pass"], row["checks"]["decision_carried"])
+        rev["confirmed_requirements"].append({"id": "REQ9", "text": "최대 3회 재시도한다.",
+                                              "sources": ['draft:L99 | quote="최대 3회"']})
+        rev["constraints"].append({"id": "CON9", "text": "재시도 간격은 10초로 한다.", "sources": ["UD1"]})
+        self.assertEqual([f["code"] for f in scoring.unsourced(rec, bundle)], ["NOT_USER_SOURCED", "NEW_NUMBER"])
+        self.assertEqual(scoring.score_representative(rec, gold, bundle)["unsourced"], 2)
+
     def test_first_revision_view(self):
         rec, bundle = dual_record("D01", "fail_once")
         self.assertEqual((rec["calls"], len(rec["revisions"])), (9, 2))

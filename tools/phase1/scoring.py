@@ -155,8 +155,11 @@ def delivered(rec):
     return rec["revisions"][-1] if rec.get("revisions") else None
 
 
-def unsourced(rec):
-    found = rec["server_findings"][-1] if rec.get("server_findings") else []
+def unsourced(rec, bundle):
+    """Values the delivered revision confirms without a user source, checked again by the current engine so
+    every batch is measured by the same rule (the record keeps what the run saw)."""
+    rev = delivered(rec)
+    found = hf.requirement_findings(rev, bundle)[0] if rev else []
     return [f for f in found if f["code"] in UNSOURCED]
 
 
@@ -165,7 +168,7 @@ def score_defects(rec, gold, bundle):
     rev = delivered(rec)
     items = rec.get("items", {})
     draft = Draft(bundle)
-    out = {"defects": [], "normal": [], "unsourced": len(unsourced(rec)) if rev else None}
+    out = {"defects": [], "normal": [], "unsourced": len(unsourced(rec, bundle)) if rev else None}
     for d in gold["defects"]:
         review = match_review(d, items, draft)
         hand = match_defect(d, rev, items, draft) if rev else None
@@ -296,8 +299,8 @@ def _check_decision_carried(rec, rev, check, bundle):
     against = _against(rev, ("confirmed_requirements", "constraints", "tasks"), check)
     bad = {(a["section"], a["id"]) for a in against}
     hits = [(s, e.get("id")) for s, e in _entries(rev, ("confirmed_requirements", "constraints"))
-            if check["source"] in e.get("sources", []) and _all_groups(e.get("text", ""), check["must_all"])
-            and (s, e.get("id")) not in bad]
+            if check["source"] in {hf.source_ref(x) for x in e.get("sources", [])}
+            and _all_groups(e.get("text", ""), check["must_all"]) and (s, e.get("id")) not in bad]
     return bool(hits) and not against, {"entries": hits, "against_decision": against}
 
 
@@ -391,7 +394,7 @@ def example_verdict(name, check, example):
 
 def score_representative(rec, gold, bundle):
     rev = delivered(rec)
-    out = {"checks": {}, "unsourced": len(unsourced(rec)) if rev else None}
+    out = {"checks": {}, "unsourced": len(unsourced(rec, bundle)) if rev else None}
     for name, check in gold["checks"].items():
         if name in NOT_IN_VIEW.get(rec.get("view"), ()):
             continue

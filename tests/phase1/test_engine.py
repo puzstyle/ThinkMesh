@@ -1,5 +1,6 @@
 """Phase 1 engine units with the Mock caller: no process, no sandbox, no model call."""
 import asyncio
+import copy
 import shutil
 import tempfile
 import unittest
@@ -325,6 +326,38 @@ class PipelineTest(CaseTest):
         rec, _ = self.run_case("drop_line,validate_fail")
         dropped = [f for f in rec["server_findings"][0] if f["code"] == "DRAFT_LINE_NOT_CARRIED"]
         self.assertEqual([f["text"] for f in dropped], ["개선 후 부하 시험을 통과해야 한다."])
+
+    def test_source_with_its_quoted_line_counts_as_the_location(self):
+        """b1: a Codex-led handoff wrote ‘draft:L2 | quote="…"’. Only the location before the bar is read."""
+        self.assertEqual(handoff.source_ref('draft:L2 | quote="동시 사용자 100명"'), "draft:L2")
+        self.assertEqual(handoff.source_ref("draft:L2 | quote: 동시 사용자 100명"), "draft:L2")
+        self.assertEqual(handoff.source_ref(" R1 "), "R1")
+        self.assertEqual(handoff.source_ref("draft:L2 동시 사용자"), "draft:L2 동시 사용자")
+        rec, _ = self.run_case()
+        bundle = self.case()
+        rev = rec["revisions"][-1]
+
+        def codes(r):
+            return [f["code"] for f in handoff.server_findings(r, bundle, rec["items"], rec["relations"],
+                                                               rec["verdicts"], ev.Pool(bundle))]
+
+        def with_sources(fn):
+            out = copy.deepcopy(rev)
+            for key in ("confirmed_requirements", "constraints", "done_criteria"):
+                for x in out[key]:
+                    x["sources"] = [fn(s) for s in x["sources"]]
+            return out
+
+        self.assertTrue(rev["confirmed_requirements"] and rev["constraints"])
+        clean = codes(rev)
+        self.assertNotIn("NOT_USER_SOURCED", clean)
+        for fn in (lambda s: f'{s} | quote="{handoff._source_text(bundle, s)}"', lambda s: f"{s} | quote: 원문"):
+            self.assertEqual(codes(with_sources(fn)), clean)
+        # a bad location or a location run into other text is still not a user source
+        for fn in (lambda s: 'draft:L99 | quote="동시 사용자 100명"', lambda s: f"{s} 동시 사용자 100명"):
+            found = codes(with_sources(fn))
+            self.assertIn("NOT_USER_SOURCED", found)
+            self.assertIn("DRAFT_LINE_NOT_CARRIED", found)
 
     def test_every_user_decision_must_land_in_the_handoff(self):
         decisions = [{"id": "UD1", "question": "목표 응답 시간은 얼마로 할까?", "choice": "평균 500ms 이하"}]

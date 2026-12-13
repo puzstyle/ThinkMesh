@@ -167,12 +167,24 @@ def _f(item, code, finding, **extra):
     return {"item": item, "code": code, "finding": finding, **extra}
 
 
+SOURCE_REF = re.compile(r"\s*([A-Za-z][\w.\-]*(?::[\w.\-]+)?)\s*(?:\|.*)?", re.S)
+
+
+def source_ref(src):
+    """The location a source names. A model may add the quoted line after a bar ("draft:L4 | quote=...");
+    only the part before the bar is the location. Anything else stays as written, so it stays unknown."""
+    m = SOURCE_REF.fullmatch(src)
+    return m.group(1) if m else src
+
+
 def _user_source(bundle, src):
+    src = source_ref(src)
     return bundle.registry.get(src) is not None or (src.startswith("draft:") and src in bundle.by_ref)
 
 
 def _source_text(bundle, src):
     """Only the user's selected choice can authorize values from a decision."""
+    src = source_ref(src)
     entry = bundle.registry.get(src)
     if entry is not None:
         return entry["choice"] if entry["kind"] == "decision" else entry["text"]
@@ -195,6 +207,33 @@ def model_text(rev):
     return "\n".join(parts)
 
 
+def requirement_findings(rev, bundle):
+    """Items 4, 8 and 2 for confirmed requirements and constraints: they come from the user only, without
+    new numbers or lost qualifiers. Returns the findings and the user locations they cite."""
+    out, cited = [], set()
+    for key in ("confirmed_requirements", "constraints"):
+        for req in rev[key]:
+            bad = [s for s in req["sources"] if not _user_source(bundle, s)]
+            if not req["sources"] or bad:
+                out.append(_f(4, "NOT_USER_SOURCED", f"{req['id']}의 출처가 사용자 원문·결정이 아니다",
+                              text=req["text"], sources=req["sources"]))
+            good = [source_ref(s) for s in req["sources"] if _user_source(bundle, s)]
+            cited.update(good)
+            if good:
+                basis = " ".join(_source_text(bundle, s) for s in good)
+                new = {n for n, _ in numbers_with_units(req["text"])} - {n for n, _ in numbers_with_units(basis)}
+                if new:
+                    out.append(_f(8, "NEW_NUMBER", f"{req['id']}에 출처 문장에 없는 수치가 있다", text=req["text"],
+                                  numbers=sorted(new)))
+            if len(set(good)) == 1 and good[0].startswith("draft:"):
+                flags = [f for f in semantic_flags(_source_text(bundle, good[0]), req["text"])
+                         if f in ("NUMBER_CHANGED", "UNIT_CHANGED", "NEGATION_DROPPED", "CONDITION_DROPPED")]
+                if flags:
+                    out.append(_f(2, "QUALIFIER_LOST", f"{req['id']}가 출처 문장의 표현을 잃었다", text=req["text"],
+                                  source=good[0], flags=flags))
+    return out, cited
+
+
 def server_findings(rev, bundle, items, relations, verdicts, pool):
     """Deterministic checks on one handoff revision. Each finding names the validator item it informs."""
     out = []
@@ -212,30 +251,10 @@ def server_findings(rev, bundle, items, relations, verdicts, pool):
     if items and unknown_items:  # a merged baseline handoff has no item list to check against
         out.append(_f(7, "UNKNOWN_ITEM_ID", "존재하지 않는 검토 항목을 가리킨다", ids=unknown_items))
 
-    # 4 and 8: confirmed requirements and constraints come from the user only, without new numbers
-    cited = set()
-    for key in ("confirmed_requirements", "constraints"):
-        for req in rev[key]:
-            bad = [s for s in req["sources"] if not _user_source(bundle, s)]
-            if not req["sources"] or bad:
-                out.append(_f(4, "NOT_USER_SOURCED", f"{req['id']}의 출처가 사용자 원문·결정이 아니다",
-                              text=req["text"], sources=req["sources"]))
-            good = [s for s in req["sources"] if _user_source(bundle, s)]
-            cited.update(good)
-            if good:
-                basis = " ".join(_source_text(bundle, s) for s in good)
-                new = {n for n, _ in numbers_with_units(req["text"])} - {n for n, _ in numbers_with_units(basis)}
-                if new:
-                    out.append(_f(8, "NEW_NUMBER", f"{req['id']}에 출처 문장에 없는 수치가 있다", text=req["text"],
-                                  numbers=sorted(new)))
-            if len(good) == 1 and good[0].startswith("draft:"):
-                flags = [f for f in semantic_flags(_source_text(bundle, good[0]), req["text"])
-                         if f in ("NUMBER_CHANGED", "UNIT_CHANGED", "NEGATION_DROPPED", "CONDITION_DROPPED")]
-                if flags:
-                    out.append(_f(2, "QUALIFIER_LOST", f"{req['id']}가 출처 문장의 표현을 잃었다", text=req["text"],
-                                  source=good[0], flags=flags))
+    found, cited = requirement_findings(rev, bundle)
+    out += found
     for c in rev["done_criteria"] + rev["resolved_conflicts"]:
-        cited.update(s for s in c["sources"] if _user_source(bundle, s))
+        cited.update(source_ref(s) for s in c["sources"] if _user_source(bundle, s))
     # 1: every user requirement and every draft line must land somewhere
     for rid in bundle.registry.ids("requirement"):
         if rid not in cited:
