@@ -331,6 +331,8 @@ class PipelineTest(CaseTest):
         """b1: a Codex-led handoff wrote ‘draft:L2 | quote="…"’. Only the location before the bar is read."""
         self.assertEqual(handoff.source_ref('draft:L2 | quote="동시 사용자 100명"'), "draft:L2")
         self.assertEqual(handoff.source_ref("draft:L2 | quote: 동시 사용자 100명"), "draft:L2")
+        self.assertEqual(handoff.source_ref("UD1 — 응답 시간은? → 평균 500ms 이하"), "UD1")  # b2: a long dash
+        self.assertEqual(handoff.source_ref("draft:L2 – 동시 사용자 100명"), "draft:L2")
         self.assertEqual(handoff.source_ref(" R1 "), "R1")
         self.assertEqual(handoff.source_ref("draft:L2 동시 사용자"), "draft:L2 동시 사용자")
         rec, _ = self.run_case()
@@ -351,13 +353,29 @@ class PipelineTest(CaseTest):
         self.assertTrue(rev["confirmed_requirements"] and rev["constraints"])
         clean = codes(rev)
         self.assertNotIn("NOT_USER_SOURCED", clean)
-        for fn in (lambda s: f'{s} | quote="{handoff._source_text(bundle, s)}"', lambda s: f"{s} | quote: 원문"):
+        for fn in (lambda s: f'{s} | quote="{handoff._source_text(bundle, s)}"', lambda s: f"{s} | quote: 원문",
+                   lambda s: f"{s} — {handoff._source_text(bundle, s)}"):
             self.assertEqual(codes(with_sources(fn)), clean)
         # a bad location or a location run into other text is still not a user source
         for fn in (lambda s: 'draft:L99 | quote="동시 사용자 100명"', lambda s: f"{s} 동시 사용자 100명"):
             found = codes(with_sources(fn))
             self.assertIn("NOT_USER_SOURCED", found)
             self.assertIn("DRAFT_LINE_NOT_CARRIED", found)
+
+    def test_item_numbers_are_not_new_values(self):
+        """b2: "Q2~Q6 결정 후 확정" named questions; only values the source does not hold are new numbers."""
+        self.assertNotRegex(handoff.without_item_ids("Q2~Q6, REQ1, AC3, T5, UD1, L4, E7, A-F3 결정 후"), r"\d")
+        self.assertIn("95", handoff.without_item_ids("p95 응답 시간"))
+        bundle = self.case()
+        rev = self.run_case()[0]["revisions"][-1]
+
+        def numbers(text):
+            r = copy.deepcopy(rev)
+            r["confirmed_requirements"] = [{"id": "REQ9", "text": text, "sources": ["draft:L2"]}]
+            return [f["numbers"] for f in handoff.requirement_findings(r, bundle)[0] if f["code"] == "NEW_NUMBER"]
+
+        self.assertEqual(numbers("동시 사용자 100명을 지원한다. 측정 지표는 Q2~Q6, Q11 결정 후 확정한다."), [])
+        self.assertEqual(numbers("동시 사용자 100명을 지원하고 응답은 Q2 결정 후 2초 이내로 한다."), [["2"]])
 
     def test_every_user_decision_must_land_in_the_handoff(self):
         decisions = [{"id": "UD1", "question": "목표 응답 시간은 얼마로 할까?", "choice": "평균 500ms 이하"}]

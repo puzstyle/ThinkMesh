@@ -167,14 +167,23 @@ def _f(item, code, finding, **extra):
     return {"item": item, "code": code, "finding": finding, **extra}
 
 
-SOURCE_REF = re.compile(r"\s*([A-Za-z][\w.\-]*(?::[\w.\-]+)?)\s*(?:\|.*)?", re.S)
+SOURCE_REF = re.compile(r"\s*([A-Za-z][\w.\-]*(?::[\w.\-]+)?)\s*(?:[|—–].*)?", re.S)
+# Item numbers of the handoff, the registry, the draft and the evidence (Q2, REQ1, AC3, T5, UD1, L4, E7,
+# A-F3): their digits are names, not values.
+ITEM_ID = re.compile(r"(?<![A-Za-z0-9])(?:[AB]-[A-Z]|REQ|CON|AC|CH|RC|UD|Q|T|U|R|L|E)\d+(?![0-9])")
 
 
 def source_ref(src):
-    """The location a source names. A model may add the quoted line after a bar ("draft:L4 | quote=...");
-    only the part before the bar is the location. Anything else stays as written, so it stays unknown."""
+    """The location a source names. A model may add the quoted line after a bar or a dash
+    ("draft:L4 | quote=...", "UD1 — ..."); only the part before it is the location. Anything else stays as
+    written, so it stays unknown."""
     m = SOURCE_REF.fullmatch(src)
     return m.group(1) if m else src
+
+
+def without_item_ids(text):
+    """Text with item numbers removed, so "Q2~Q6 결정 후" carries no numbers of its own."""
+    return ITEM_ID.sub(" ", text or "")
 
 
 def _user_source(bundle, src):
@@ -219,14 +228,15 @@ def requirement_findings(rev, bundle):
                               text=req["text"], sources=req["sources"]))
             good = [source_ref(s) for s in req["sources"] if _user_source(bundle, s)]
             cited.update(good)
+            text = without_item_ids(req["text"])
             if good:
-                basis = " ".join(_source_text(bundle, s) for s in good)
-                new = {n for n, _ in numbers_with_units(req["text"])} - {n for n, _ in numbers_with_units(basis)}
+                basis = without_item_ids(" ".join(_source_text(bundle, s) for s in good))
+                new = {n for n, _ in numbers_with_units(text)} - {n for n, _ in numbers_with_units(basis)}
                 if new:
                     out.append(_f(8, "NEW_NUMBER", f"{req['id']}에 출처 문장에 없는 수치가 있다", text=req["text"],
                                   numbers=sorted(new)))
             if len(set(good)) == 1 and good[0].startswith("draft:"):
-                flags = [f for f in semantic_flags(_source_text(bundle, good[0]), req["text"])
+                flags = [f for f in semantic_flags(without_item_ids(_source_text(bundle, good[0])), text)
                          if f in ("NUMBER_CHANGED", "UNIT_CHANGED", "NEGATION_DROPPED", "CONDITION_DROPPED")]
                 if flags:
                     out.append(_f(2, "QUALIFIER_LOST", f"{req['id']}가 출처 문장의 표현을 잃었다", text=req["text"],

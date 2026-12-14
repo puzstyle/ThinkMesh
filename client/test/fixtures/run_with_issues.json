@@ -1,0 +1,18 @@
+{
+  "run_id": "mock-001",
+  "lifecycle": "completed",
+  "engine_status": "COMPLETED_WITH_ISSUES",
+  "validation": "with_issues",
+  "requested_strategy": "dual",
+  "effective_strategy": "dual",
+  "responded": [
+    "claude",
+    "codex"
+  ],
+  "delivered_revision": 2,
+  "validated_revision": null,
+  "delivered_sha256": "f4aab024e5dbf83ef28eb3f8e477ad4bac6985e003b8823a82b90ad35e9699e6",
+  "markdown_sha256": "7421c34d331ae160bec09a2107d0a60e6ed833f07e22ee7aab0b35ade56048f1",
+  "handoff_md": "# 개발 인계본 — Mock · 서버 개선\n\n> 인계본 r2 · 내용 해시 `f4aab024e5dbf83e` · 검증에서 문제가 남음 — 검토 기록의 인계본 점검 참고\n> 확정 요구사항은 사용자의 원문이나 사용자 결정에서만 왔다. 미결 질문·미확인 사항·에이전트 제안은 확정 사항이 아니다.\n\n## 목표\n\n초안의 목표를 달성한다\n\n## 범위\n\n- 포함: 초안이 요구한 개선\n- 제외: 초안에 없는 기능\n\n## 확정 요구사항\n\n- **REQ1** # 서버 개선 요청 _(출처: 초안 L1)_\n- **REQ2** 동시 사용자 100명을 지원하도록 서버를 개선해 줘. _(출처: 초안 L2)_\n- **REQ3** 첨부한 설계안과 부하 측정표를 참고해. _(출처: 초안 L3)_\n- **REQ4** 개선 후 부하 시험을 통과해야 한다. _(출처: 초안 L5)_\n\n## 제약\n\n- **CON1** 기존 API 응답 형식은 바꾸지 않는다. _(출처: R1)_\n\n## 작업과 완료 조건\n\n### T1. 요구사항 구현\n\n- 입력: 기획 초안\n- 출력: 변경된 모듈\n- 제출할 산출물: 코드와 시험 결과\n- 결정 대기: Q1의 답이 나올 때까지 이 작업의 해당 부분은 보류한다\n- 완료 조건 AC1\n  - 시험 절차: 시험 절차를 실행한다\n  - 기대 결과: 기대 결과를 만족한다\n  - 판정 지표: 결정 후 확정\n\n## 미결 질문 (사용자 결정 필요)\n\n### Q1. 목표 값을 무엇으로 할까요?\n\n- 선택지 · 엄격한 값 — 구현 비용 증가\n- 선택지 · 완화된 값 — 시험 기준 완화\n- 영향받는 작업: T1 (결정 전까지 보류)\n\n## 미확인 사항\n\n- **U1** 자료로 확인하지 못한 성능 — 자료 부족\n\n## 에이전트 제안 (확정 아님)\n\n- **P1** 검토 제안을 참고한다\n",
+  "official_handoff": "blocked"
+}

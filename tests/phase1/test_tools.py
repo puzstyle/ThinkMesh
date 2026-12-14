@@ -479,15 +479,17 @@ class ScoringTest(unittest.TestCase):
                           "retry_count_open": True})
 
     def test_unsourced_count_reads_the_location_of_each_source(self):
-        """b1 re-score: the count comes from the delivered revision by the current rule, not from the stored
-        findings, so a source written with its quoted line is not counted as unsourced."""
+        """b1·b2 re-score: the count comes from the delivered revision by the current rule, not from the stored
+        findings. A source written with its quoted line (after a bar or a dash) and question numbers in the
+        text are not counted as unsourced."""
         rec, bundle = dual_record("upload-retry-decided")
         gold = evalset.load_gold("upload-retry-decided")
         rev = rec["revisions"][-1]
         for key in ("confirmed_requirements", "constraints"):
-            for x in rev[key]:
-                x["sources"] = [f'{s} | quote="{s}의 원문"' for s in x["sources"]]
-        self.assertTrue(any(s.startswith("UD1 | ") for c in rev["constraints"] for s in c["sources"]))
+            for n, x in enumerate(rev[key]):
+                x["sources"] = [f'{s} | quote="{s}의 원문"' if n % 2 else f"{s} — {s}의 원문" for s in x["sources"]]
+        self.assertTrue(any(s.startswith(("UD1 | ", "UD1 — ")) for c in rev["constraints"] for s in c["sources"]))
+        rev["constraints"][0]["text"] += " 보관 기간은 Q2~Q6, Q11 결정 후 확정한다."
         rec["server_findings"][-1] = [{"item": 4, "code": "NOT_USER_SOURCED", "finding": "stored", "text": "", "sources": []}]
         row = scoring.score_representative(rec, gold, bundle)
         self.assertEqual(row["unsourced"], 0)

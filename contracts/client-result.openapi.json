@@ -1,0 +1,77 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ThinkMesh · completed run result (development)",
+    "version": "0.1.0"
+  },
+  "security": [{"deviceToken": []}],
+  "paths": {
+    "/api/v1/runs/{id}/result": {
+      "get": {
+        "operationId": "getRunResult",
+        "description": "Authenticated read of a finalized run in the private development workspace.",
+        "parameters": [
+          {"in": "path", "name": "id", "required": true, "schema": {"type": "string", "minLength": 1}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Immutable result. Completion does not imply successful validation.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RunResult"}}}
+          },
+          "401": {"description": "Missing, invalid or revoked device token"},
+          "403": {"description": "Access denied"},
+          "404": {"description": "Run not found"},
+          "409": {"description": "No finalized result"},
+          "default": {
+            "description": "Safe error without internal paths or credentials",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"deviceToken": {"type": "http", "scheme": "bearer"}},
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["code", "message", "retryable"],
+        "properties": {
+          "code": {"type": "string"},
+          "message": {"type": "string"},
+          "retryable": {"type": "boolean"}
+        }
+      },
+      "RunResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id", "lifecycle", "engine_status", "validation",
+          "requested_strategy", "effective_strategy", "responded",
+          "delivered_revision", "validated_revision", "delivered_sha256",
+          "markdown_sha256", "handoff_md", "official_handoff"
+        ],
+        "properties": {
+          "run_id": {"type": "string", "minLength": 1},
+          "lifecycle": {"const": "completed"},
+          "engine_status": {"enum": ["VALIDATED", "VALIDATED_AFTER_REVISION", "COMPLETED_WITH_ISSUES", "UNCHECKED"]},
+          "validation": {"enum": ["passed", "with_issues", "not_run"]},
+          "requested_strategy": {"type": "string", "minLength": 1},
+          "effective_strategy": {"type": "string", "minLength": 1},
+          "responded": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "delivered_revision": {"type": "integer", "minimum": 1},
+          "validated_revision": {"type": ["integer", "null"], "minimum": 1},
+          "delivered_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "markdown_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "handoff_md": {"type": "string", "minLength": 1},
+          "official_handoff": {"const": "blocked"}
+        },
+        "oneOf": [
+          {"properties": {"engine_status": {"enum": ["VALIDATED", "VALIDATED_AFTER_REVISION"]}, "validation": {"const": "passed"}, "validated_revision": {"type": "integer"}}},
+          {"properties": {"engine_status": {"const": "COMPLETED_WITH_ISSUES"}, "validation": {"const": "with_issues"}, "validated_revision": {"type": "null"}}},
+          {"properties": {"engine_status": {"const": "UNCHECKED"}, "validation": {"const": "not_run"}, "validated_revision": {"type": "null"}}}
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+.idea/
+*.iml
+coverage/
+
+# Keep Dart mapping source under feature data/ while ignoring private data elsewhere.
+!lib/features/*/data/
+lib/features/*/data/*
+!lib/features/*/data/*.dart

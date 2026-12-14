@@ -1,5 +1,7 @@
 # 전체 PoC 추적표
 
+[2026-12-13 클라이언트 시험](client-2-4.md)에서 Ubuntu의 Dart 클라이언트 두 개 간 복구와 Fold7의 로컬 예시 동작을 확인했다. UX-07·08·22 부분 PASS. 물리적 접힘·펼침 중 실행·초안·첨부 유지, 커버 화면에서 실행 정보 열기, 펼친 화면 한글 조합을 확인했다. 조합 도중 전환은 위젯 시험이며 실기기의 회전·분할과 스크롤 기준점은 NOT_RUN이다.
+
 [마스터 부록 29장](../design/ThinkMesh_MASTER_DEVELOPMENT_PROMPT.md)의 43개 고유 ID를 상단 §4의 단계로 재배치했다. 이 표는 **실제 계정·대상 환경** 또는 명시된 공개 문서에 대한 상태다. Mock 결과는 [0A 실측 기록](phase-0a.md)에 있다. BLOCKED는 정책·계정·승인처럼 선행 조건이 없는 경우, NOT_RUN은 아직 수행하지 않은 경우다. INCONCLUSIVE는 일부 증거가 있어도 판정 근거가 부족한 경우다.
 
 | ID | Phase | 기대 관찰 | 현재 상태 / 근거 |
@@ -33,12 +35,12 @@
 | P0-ISO-2 | 0B | 선택적 bubblewrap으로 타 인증·DB·토큰·다른 Run 접근 거부 | **실제 PASS (Claude·Codex, 로그인 상태)** · 2026-12-07 실제 구독 프로필로 bubblewrap 안에서 요청 각 1회. 네트워크만 공유하고 자기 프로필·작업 폴더·/usr·네트워크용 /etc만 마운트. Claude는 Read로 숨긴 합성 파일 4개를 시도해 4/4 "File does not exist.", 같은 폴더의 허용 파일은 읽힘(양성 대조). Codex는 nonce 응답 PASS(Q&A 설정에 파일 도구 없음). 실행 중 호스트가 샌드박스 프로세스 루트에서 숨김 15개(합성 4개, 다른 Provider 실제 프로필·개발용 `~/.claude`·`~/.codex`·`~/.ssh` 등 실제 11개)를 lstat해 0개 보임(Claude 422회·Codex 167회), 잔존 0. Mock 16/16 · [실행 기록](phase-0b-evidence.md#phase0b-isolation-2026-12-07). 11-29 합성 프로필 오프라인 기록 · [기록](phase-0b-evidence.md#phase0b-local-inputs-2026-11-29). 운영 적용·systemd/cgroup·네트워크 제한은 NOT_RUN |
 | P0-ISO-3 | 0B | Read 거부 규칙(합성 파일) | **실제 PASS (Claude)** · 2026-12-07 Claude 2.1.333에 `--disallowedTools Read(./denied.txt)`(절대경로 형식 병기)를 주고 작업 폴더의 합성 파일 Read를 요청. 파일은 샌드박스 안에서 보이는 상태였고 CLI가 "denied by your permission settings"로 거부, permission_denials 1건, 토큰 노출 0. 같은 폴더의 허용 파일은 읽힘 · [실행 기록](phase-0b-evidence.md#phase0b-isolation-2026-12-07). Codex Q&A 설정에는 파일 도구가 없어 해당 없음 |
 | P0-SRV-1 | 0B / 2 | 로컬 종료 100회 잔존 0, 서비스 재시작 시 cgroup 정리 | **PASS (0B 로컬, Mock)** · 가짜 CLI 종료 100회 두 번, 잔존 0(2026-11-29). Runner 강제 종료·setsid 이탈은 그룹 정리로 잡지 못함을 확인. 서비스 cgroup 정리는 Phase 2 NOT_RUN · [기록](phase-0b.md) |
-| P0-SRV-2 | 2 | snapshot·outbox 재생 경합 1,000회 누락·중복 0 | NOT_RUN |
+| P0-SRV-2 | 2 | snapshot·outbox 재생 경합 1,000회 누락·중복 0 | PASS · [Ubuntu SQLite 동시 읽기·쓰기](client-2-4.md) 1,000회 누락·중복 0. 모의 실행 |
 | P0-SRV-3 | 2 | 3 Run + 3 SSE heartbeat 지연 <1초 | NOT_RUN |
 | P0-NET-1 | 4 | Fold7 LTE VPN health/REST | NOT_RUN |
-| P0-NET-2 | 4 | SSE ≥10분, 앱·VPN 재접속 누락 0 | NOT_RUN |
-| P0-NET-3 | 4 | Local Proxy·HTTPS CONNECT·즉시 SSE | NOT_RUN |
-| P0-NET-4 | 4 | SnapSeek 동시 사용 | NOT_RUN |
+| P0-NET-2 | 4 | SSE ≥10분, 앱·VPN 재접속 누락 0 | NOT_RUN · 장시간 연결은 사용자 지시로 제외 |
+| P0-NET-3 | 4 | Local Proxy·HTTPS CONNECT·즉시 SSE | Fold7 NOT_RUN · [Ubuntu 시험 프록시](client-2-4.md)에서 HTTPS CONNECT와 SSE 수신 PASS |
+| P0-NET-4 | 4 | SnapSeek 동시 사용 | NOT_RUN · 사용자 지시로 제외 |
 | P0-NET-5 | 2~5 | TLS 구성과 3개 플랫폼 pinning, 잘못된 인증서 거부 | NOT_RUN |
 | P0-NET-6 | 4 | 첫 응답 지연·VPN 실패 경로 | NOT_RUN |
 | P0-NET-7 | 2 / 4 | D-2 조건에 따른 VPN 종료 위치 확인 | NOT_RUN |
@@ -50,4 +52,6 @@
 | 비공개 기록 이전 | 0B·0C·1 | 원본 보존과 새 경로에서 기존 결과 확인 | **PASS** · 3,944개 파일 검증, 0C 20쌍 로드, 시범 5/6·재시범 6/6 재현. [검증 기록](phase-1.md#private-records) |
 | Phase 1 재시범 후 보강 | 1 | 기존 두 시범 자동 판정과 수동 검토 일치, 미결 선택·표 계산 대조 | **오프라인 PASS** · 5/6과 6/6 일치, 충돌 2건 탐지, 계산 10/10 성공. Ubuntu 126/126, Windows 56/56 PASS. [검증 기록](phase-1.md#pilot-v2-fix) |
 | Phase 1 비교 b1 | 1 | load-100·upload-retry 다섯 조건, 호출별 격리, 대표 점검 | **실제 실행 PASS · 중간 결과** · 54/54 응답 OK, 격리 54/54 PASS, 재시도 0. Dual 대표 점검 자동 9/10, 기록 대조 10/10(재시도 횟수 표현 오탐 1). Codex 주관 인계본의 출처 표기로 서버 `NOT_USER_SOURCED` 오탐 3건이 났다. 2026-12-13 엔진 수정 후 재채점하니 0건이고 다른 점수는 같았다([수정과 재채점](phase-1.md#source-fix)). 9사례 중 2사례라 판정 보류. [실행 기록](phase-1.md#b1) |
+| Phase 1 비교 b2 | 1 | upload-retry-decided·D01 다섯 조건, 호출별 격리, 대표 점검·결함 반영 | **실제 실행 PASS · 중간 결과** · 54/54 응답 OK, 격리 54/54 PASS, 재시도 0. upload-retry-decided Dual VALIDATED_AFTER_REVISION, 대표 점검 자동 3/4·기록 대조 4/4(재시도 횟수 표현 오탐). D01은 다섯 조건 모두 결함 4/4 반영, 정상 요구 훼손 0, Codex 단독만 충돌 결정을 묻지 않음. 서버 점검 오탐 두 가지(출처의 긴 줄표, 질문 번호 숫자)는 2026-12-13 엔진을 고쳐 b1·b2 재채점 후 근거 없는 확정 오탐 7→0([수정과 재채점](phase-1.md#dash-id-fix)). b1과 합쳐 9사례 중 4사례라 판정 보류. [실행 기록](phase-1.md#b2) |
 | P0-SEC-3 | 2 | Fetcher의 내부 주소·리다이렉트 등 방어 | NOT_RUN |
+| 클라이언트 준비 · UX-05, 12~14 일부 | 2~3 | 완료와 검증 분리, 다른 버전·변형된 원문 거부, 이벤트 순번 복구 판단 | **오프라인 Mock PASS** · [합성 결과 계약](../design/client-server-contract.md) Python 3건, Flutter 10건. 실제 HTTP·SSE·기기·클립보드 인수 시험은 NOT_RUN. [명령과 로그](../phase-status.md) |

@@ -1,5 +1,9 @@
 # 개발 진행 상태
 
+2026-12-13 12:36 KST · [좌측 정보 패널](poc/client-2-4.md) 반영 후 Fold7 업데이트 및 펼친 화면 확인 완료. Windows Flutter 18/18, Python 62/62 통과.
+
+**클라이언트 Phase 2~4 · 2026-12-13** · [개발본과 Fold7 검증](poc/client-2-4.md) · [실행 안내](../client/README.md). 기존 서버 시험 10건과 HTTPS 모의 통합, Ubuntu x64 빌드 통과. Fold7에 수정 APK를 설치하고 실제 접힘·펼침 중 초안과 첨부 유지, 커버 화면 실행 정보, 펼친 화면 한글 입력을 확인했다. Windows Python 62건과 Flutter 17건 통과. Ubuntu 데스크톱은 보류하고 LTE·VPN 장시간 연결과 SnapSeek 동시 사용은 사용자 지시로 제외한다. 운영 노출과 공식 인계는 차단하며 Phase 5는 착수하지 않았다.
+
 **2026-12-12 KST · Phase 0A·0B·0C 완료(Go) · Phase 1 1~3단계 완료(모델 호출 0회) · 사용자 검토 네 차례 반영 · 평가 자료 등록 완료 · Ubuntu 등록 후 회귀 115/115 PASS · 실제 Codex 분할 전달 2/2 PASS · Claude 쓰기·삭제 제한 PASS · 시범 기록 대조 5/6 FAIL · 보강 후 회귀 121/121 PASS · 재시범 기록 대조 6/6 PASS · 재시범 후 회귀 126/126 PASS · 인계본 검증 지적 잔존**
 
 [Phase 1 개발 프롬프트](design/phase-1-prompt.md)에 기획 초안 교차검증부터 개발 에이전트에 전달할 프롬프트 작성까지를 정의했다. 첫 구현 대상은 로컬 Python 엔진과 평가 도구다. 상위 세션 아래에서 에이전트가 작업을 분담하고 모듈을 연동하는 개발 흐름은 후속 구상으로 기록했다.
@@ -101,7 +105,7 @@ Codex는 사용자 승인에 따라 경로 대신 ThinkMesh가 검증한 파일 
 [Phase 1 기록](poc/phase-1.md) · [평가 자료 검토본](../evaluation/phase1/REVIEW.md) · [이어서 진행하기](design/phase-1-resume-prompt.md)
 
 **남은 사용자 결정:**
-- Phase 1 비교 평가 `b2`(upload-retry-decided, D01) 최대 54회 승인 여부. Claude 27회와 Codex 27회로 교차검토와 단일 모델 결과를 비교한다. 묶음별 승인 상한은 [재개 지침](design/phase-1-resume-prompt.md)에 있다.
+- Phase 1 비교 평가 `b3`(D02, D03) 최대 54회 승인 여부. Claude 27회와 Codex 27회로 교차검토와 단일 모델 결과를 비교한다. 묶음별 승인 상한은 [재개 지침](design/phase-1-resume-prompt.md)에 있다.
 - D-9 bubblewrap 운영 적용 여부(Phase 2 systemd·cgroup 구성과 함께 결정 가능)
 - 한·일 OCR 엔진 설치 여부(P0-ATT-3)
 - HEIC 지원 여부: 디코더를 설치할지, 지원 형식에서 뺄지(P0-ATT-2)
@@ -117,9 +121,9 @@ Antigravity는 비활성이다.
 | 0A | **PASS · Go** (Claude 20/20, Codex 20/20) | Codex·Claude 정책·실계정 인증, headless, 각각 실제 19/20 이상, 새 세션·오류 관측 범위. 7일 유지 기록은 사용자 결정으로 제외(2026-11-29). Google 독립 게이트. |
 | 0B | **PASS · Go** (2026-12-08. Runner 16/16, 종료 100회 두 번 잔존 0. 실제 Claude 18회·Codex 16회: 도구 차단·동시 실행·검색 허용 Q&A·Claude 50KB~2MB 읽기·Codex 500KB 본문 전달·PNG·JPEG·WebP 판독·이미지 속 지시문·로그인 상태 bubblewrap 격리 PASS, Codex 2MB 단일 입력 FAIL. 선택 항목 2개는 Phase 1 이관) | 최소 ProcessRunner, fake CLI 취소·timeout 100회 잔존 0, 실제 허용 CLI의 입력/첨부·권한·동시성·선택 격리 검증 |
 | 0C | **PASS · Go** (2026-12-08. 데이터 사전 등록, Mock 34/34, 실제 220회 OK·격리 220/220 PASS. Q-1 AI 교차 채점: 구조화 저하 Claude 0/10·Codex 1/10 → 동시 생성. 한국어 claim 추출 재현율·정밀도 1.0. 지시문 추종 0/6. 가치: 파이프라인 1.6·Claude 단일 1.5·Codex 단일 1.8, 우위 미확인) | 최소 검증 파이프라인, 자유/구조화 10문항, 한국어 claim 20문항, 단일 기준선 대비 가치 측정 |
-| 1 | **진행 중** (2026-12-12. 1~3단계 완료: 엔진·실행 도구·평가 자료 초안. 등록 전 검토 5항목, 재검토 4항목, 재검토 후 확인 2항목, 네 번째 확인 1항목 반영, 모델 호출 0회. 확정된 평가 자료 등록 완료. 등록 후 회귀 115/115 PASS, 실제 Codex 분할 전달 2/2 PASS, Claude 쓰기·삭제 제한 PASS, 시범 9회 실행, 기록 대조 5/6 FAIL, 보강 후 회귀 121/121 PASS, 재시범 기록 대조 6/6 PASS, 재시범 후 회귀 126/126 PASS, 인계본 검증 지적 잔존, 첫 비교 b1 실제 54/54 OK·격리 54/54 PASS, Dual 대표 점검 기록 대조 10/10(자동 9/10), 9사례 중 2사례 중간 결과, 출처 표기 판정 수정 후 Ubuntu 회귀 129/129 PASS, b1 재채점으로 근거 없는 확정 오탐 3→0) | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
-| 2 | NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
-| 3 | NOT_RUN | 공통 Flutter·Ubuntu 기초, 실제 채팅·첨부·검증·재접속 |
+| 1 | **진행 중** (2026-12-12. 1~3단계 완료: 엔진·실행 도구·평가 자료 초안. 등록 전 검토 5항목, 재검토 4항목, 재검토 후 확인 2항목, 네 번째 확인 1항목 반영, 모델 호출 0회. 확정된 평가 자료 등록 완료. 등록 후 회귀 115/115 PASS, 실제 Codex 분할 전달 2/2 PASS, Claude 쓰기·삭제 제한 PASS, 시범 9회 실행, 기록 대조 5/6 FAIL, 보강 후 회귀 121/121 PASS, 재시범 기록 대조 6/6 PASS, 재시범 후 회귀 126/126 PASS, 인계본 검증 지적 잔존, 첫 비교 b1 실제 54/54 OK·격리 54/54 PASS, Dual 대표 점검 기록 대조 10/10(자동 9/10), 9사례 중 2사례 중간 결과, 출처 표기 판정 수정 후 Ubuntu 회귀 129/129 PASS, b1 재채점으로 근거 없는 확정 오탐 3→0, 비교 b2 실제 54/54 OK·격리 54/54 PASS, upload-retry-decided Dual VALIDATED_AFTER_REVISION·대표 점검 기록 대조 4/4(자동 3/4), D01 다섯 조건 결함 반영 4/4로 차이 없음, 9사례 중 4사례 중간 결과, 출처 줄표·항목 번호 판정 수정 후 Ubuntu 회귀 130/130 PASS, b1·b2 재채점으로 근거 없는 확정 오탐 7→0) | FastAPI 없는 Python 공통 엔진·평가 하네스, Mock 회귀 및 실 Dual, 동일 예산·동일 단일 Provider 파이프라인 비교 |
+| 2 | 준비 중 · 완료 결과 DTO와 OpenAPI 초안 Mock 검증. API 서비스 NOT_RUN | FastAPI/SQLite WAL/outbox/TLS/첨부/복구/systemd, 장애 주입, SSE 1,000회 유실·중복 0, OUTCOME_UNKNOWN 별도 |
+| 3 | Flutter 패키지의 계약 시험만 준비. 앱 NOT_RUN | 공통 Flutter·Ubuntu 기초, 실제 채팅·첨부·검증·재접속 |
 | 4 | NOT_RUN | Fold7 LTE·기존 VPN·Local Proxy·SSE 10분 이상, 앱 복귀와 SnapSeek 동시 사용 |
 | 5 | NOT_RUN | Windows·Ubuntu 실제 빌드/설치, Desktop 비교 레이아웃·복사 |
 | 6 | NOT_RUN | Adaptive/Deep/Council 및 UI 개선, 사전 등록 지표 개선 |
@@ -184,7 +188,10 @@ Antigravity는 비활성이다.
 | 2026-12-12 14:55~15:10 KST | README.md, docs/architecture.md·architecture.html·decisions.md·phase-status.md·risks.md·poc/matrix.md·poc/phase-1.md·design/phase-1-resume-prompt.md | 실제 재시범 9회 OK, 격리 9/9 PASS. 서버 접속 복구 후 저장된 결과를 채점했다. [기록 대조 6/6 PASS, 인계본 검증 지적 잔존](poc/phase-1.md#pilot-v2) |
 | 2026-12-12 15:22~15:28 KST | server/thinkmesh/engine/{handoff,compute,prompts}.py, tests/phase1/{test_engine,test_tools}.py, README.md, docs/architecture.md·architecture.html·decisions.md·phase-status.md·risks.md·poc/matrix.md·poc/phase-1.md·design/phase-1-resume-prompt.md | [재시범 후 보강](poc/phase-1.md#pilot-v2-fix). Ubuntu 126/126, Windows 56/56 PASS. 기존 기록 2건 대조, 새 모델 호출 0회 |
 | 2026-12-12 15:35~15:36 KST | tools/session_workspace.py, tools/phase0a·0b·0c·1 실행 및 격리 검사, tests/phase0a/test_check.py·phase1/test_tools.py, 관련 PoC·재개 지침·결정·위험 문서 | [Ubuntu 기록 위치 통합](poc/phase-1.md#private-records). `~/tmps/ThinkMesh/`로 3개 폴더 이전, Ubuntu 127/127·Windows 57/57 PASS, 추가 모델 호출 0회 |
+| 2026-12-12 17:07 KST | client/, contracts/client-result.openapi.json, server/thinkmesh/api/, tests/phase1/test_client_result.py, tools/client/check.py, docs/design/client-design.md·client-server-contract.md, 아키텍처·결정·진행표·위험·PoC 추적표 | Windows Python 3.11.9, Flutter 3.50.0, Dart 3.14.0. `rtk proxy .venv\Scripts\python.exe -B -X utf8 tools/client/check.py`로 엔진 27·도구 30·결과 계약 3 및 Flutter 10 PASS. 정적 분석 지적 0건. 증거 `sessions/client-check-uhh62bnh/`. 실제 모델 호출 0회. |
 | 2026-12-12 15:58~17:24 KST | docs/poc/phase-1.md(b1)·phase-status.md·decisions.md·risks.md·poc/matrix.md, docs/design/phase-1-resume-prompt.md | 사용자 승인으로 첫 비교 b1(load-100·upload-retry × 다섯 조건) 실제 54회. Claude Code 2.1.346 27회, codex-cli 0.172.0 27회, 응답 OK·격리 PASS 54/54, 재시도 0, 등록 해시 일치. 채점(호출 0): Dual 대표 점검 자동 9/10, 기록 대조 10/10. Codex 주관 출처 표기로 서버 점검 오탐 확인. 서버 `sessions/phase1-b1-kZo9mIy4/`, `~/tmps/ThinkMesh/phase1-private/matrix/b1/`. 다른 세션의 클라이언트 작업이 Windows에 미커밋으로 있어 문서는 Windows에만 반영, 서버 미동기화. 커밋·push 없음. |
+| 2026-12-13 KST | server/thinkmesh/engine/handoff.py, tests/phase1/test_engine.py·test_tools.py, docs/poc/phase-1.md(dash-id-fix)·phase-status.md·decisions.md·risks.md·poc/matrix.md, docs/design/phase-1-resume-prompt.md | 사용자 결정으로 b3 전 서버 점검 수정. 출처 칸은 `|`·긴 줄표·짧은 줄표를 구분자로 읽고, 확정 요구·제약의 수치 점검은 항목 번호(Q2, REQ1, UD1, L4 등) 안의 숫자를 뺀다. 모델 지시문·등록 자료·등록 해시 불변. Ubuntu Phase 1 65/65·0A 12/12·0C 34/34·실행기 19/19 PASS. b1·b2 재채점(호출 0, 기록 1,736개 해시 불변): D01 Claude 단독 1→0, 반복 2→0, upload-retry-decided 같은 모델 교차 첫 수정본 4→0·결정 반영 PASS, 나머지 25칸 같음. 처음 판정 `.before-dash-id-fix` 보관. 서버 `sessions/phase1-b12-rescore-8BVmrxa3/`. 2026-12-15 클라이언트 개발본과 함께 Windows에서 커밋·push(Ubuntu는 VPN 문제로 미반영). |
+| 2026-12-13 12:06~13:21 KST | docs/poc/phase-1.md(b2)·phase-status.md·decisions.md·risks.md·poc/matrix.md, docs/design/phase-1-resume-prompt.md | 사용자 승인으로 비교 b2(upload-retry-decided·D01 × 다섯 조건) 실제 54회. Claude Code 2.1.346 27회, codex-cli 0.172.0 27회, 응답 OK·격리 PASS 54/54, 재시도 0, 등록 해시 일치. b1·b2 합산 채점(호출 0, 기록 1,736개 해시 불변): upload-retry-decided Dual VALIDATED_AFTER_REVISION, 대표 점검 자동 3/4·기록 대조 4/4. D01은 다섯 조건 모두 결함 4/4 반영. 서버 점검 오탐 두 가지(출처의 긴 줄표, 질문 번호 숫자) 확인, b3 전 사용자 결정 대기. 서버 `sessions/phase1-b2-wnoRQ4zn/`, `~/tmps/ThinkMesh/phase1-private/matrix/b2/`. 2026-12-15 클라이언트 개발본과 함께 Windows에서 커밋·push. |
 | 2026-12-13 KST | server/thinkmesh/engine/handoff.py, tools/phase1/scoring.py, tests/phase1/test_engine.py·test_tools.py, docs/poc/phase-1.md(source-fix)·phase-status.md·decisions.md·risks.md·poc/matrix.md, docs/design/phase-1-resume-prompt.md | 사용자 결정으로 b2 전에 출처 표기 판정 수정. 서버 점검이 출처 칸의 첫 `|` 앞 위치만 읽고, 채점의 근거 없는 확정 수는 전달 수정본을 지금 엔진으로 다시 검사한다. 모델 지시문·등록 자료·등록 해시는 그대로다. 시험 2개 추가, Ubuntu Phase 1 64/64·0A 12/12·0C 34/34·실행기 19/19 PASS. b1 재채점(호출 0): upload-retry Dual·같은 모델 교차 3→0, 다른 점수 같음, 기록 868개 해시 불변, 처음 판정 `.before-source-fix`로 보관. 서버 `sessions/phase1-b1-rescore-siw1qWVI/`. 사용자 요청으로 b1 기록과 함께 커밋·push(다른 세션의 클라이언트 작업 제외). |
 
 새 측정에는 시각·환경·버전·실제/Mock·명령·기대와 관측·증거 경로를 남긴다. 승인 범위나 판정이 바뀌면 이 요약과 해당 PoC 행을 함께 갱신한다.
