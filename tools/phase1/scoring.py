@@ -470,6 +470,36 @@ def totals(scored):
     return out
 
 
+# Stops on the Provider's side (the subscription's limit or login), not in ThinkMesh's own pipeline.
+PROVIDER_STOPS = ("QUOTA_EXCEEDED", "RATE_LIMITED", "AUTH_REQUIRED", "AUTH_EXPIRED")
+
+
+def stop_code(rec):
+    """The code an ABORTED record stopped on (its reason reads "<stage> <code>"), else None."""
+    if rec.get("status") != "ABORTED":
+        return None
+    parts = str(rec.get("reason") or "").split()
+    return parts[-1] if parts else None
+
+
+def superseded(found):
+    """Records a later batch replaced (user decision 2026-12-15, after b3's D03 Dual hit Claude's limit).
+
+    found: [(label, case, condition, record)], the labels in the order given. A run ABORTED on a Provider
+    stop is left out of the scores when a later label holds a record of the same case and condition: the
+    approved re-run speaks for it. Its calls still count for isolation. Any other abort, and an earlier
+    record that did not abort, stays and is scored as registered (not allowed status, duplicate).
+    Returns {(label, case, condition): {"by": the later label, "reason": the record's reason}}."""
+    out = {}
+    for i, (label, case, cond, rec) in enumerate(found):
+        if stop_code(rec) not in PROVIDER_STOPS:
+            continue
+        later = next((lab for lab, c, k, _ in found[i + 1:] if (c, k) == (case, cond) and lab != label), None)
+        if later:
+            out[(label, case, cond)] = {"by": later, "reason": rec.get("reason")}
+    return out
+
+
 def case_gaps(cases, expected):
     """Cases the plan expects but the records lack, cases scored twice, cases the plan does not name."""
     return {"missing": [c for c in expected if c not in cases],

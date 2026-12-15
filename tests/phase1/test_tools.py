@@ -711,9 +711,10 @@ class ScoreStudyTest(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.base)
 
-    def summary(self, label, data=None, drop=0, broken=False, copied=False):
+    def summary(self, label, data=None, drop=0, broken=False, copied=False, calls_of=None):
+        calls_of = calls_of or {}
         log = [{"run": f"{case}-dual", "attempt": f"{case}-dual-{i:02d}", "namespace": "PASS", "group_empty": True}
-               for case in self.batches[label] for i in range(self.records[case]["calls"])]
+               for case in self.batches[label] for i in range(calls_of.get(case, self.records[case]["calls"]))]
         calls = len(log)
         if broken:
             log[-1]["namespace"] = "FAIL"
@@ -765,6 +766,59 @@ class ScoreStudyTest(unittest.TestCase):
         # the handoff check reads those Dual handoffs: it refuses before any call
         refused = go(run.run_handoff_check(self.ctx, ["b1", "b2"], 9))
         self.assertIn("other evaluation data", refused["refused"])
+
+    def test_only_a_provider_stop_is_replaced_and_only_by_a_later_batch(self):
+        ok = {"status": "COMPLETED_WITH_ISSUES"}
+        quota = {"status": "ABORTED", "reason": "revise QUOTA_EXCEEDED"}
+        login = {"status": "ABORTED", "reason": "review AUTH_EXPIRED"}
+        timeout = {"status": "ABORTED", "reason": "review TIMEOUT"}
+        found = [("b3", "D03", "dual", quota), ("b3", "D02", "dual", timeout), ("b3", "D01", "dual", ok),
+                 ("b3", "D04", "dual", login), ("b3r", "D03", "dual", ok), ("b3r", "D02", "dual", ok),
+                 ("b3r", "D01", "dual", ok), ("b3r", "D04", "same_dual", ok)]
+        self.assertEqual(scoring.superseded(found),
+                         {("b3", "D03", "dual"): {"by": "b3r", "reason": "revise QUOTA_EXCEEDED"}})
+        # a stop of the pipeline itself (TIMEOUT), a finished run and another condition are not replaced
+        self.assertEqual(scoring.superseded(found[::-1]), {})  # the re-run must come after the stop
+        chain = [("b3", "D03", "dual", quota), ("b3r", "D03", "dual", login), ("b3s", "D03", "dual", ok)]
+        self.assertEqual(sorted(scoring.superseded(chain)), [("b3", "D03", "dual"), ("b3r", "D03", "dual")])
+        self.assertIsNone(scoring.stop_code(ok))
+
+    def test_a_rerun_after_a_provider_stop_replaces_the_aborted_record(self):
+        case = self.batches["b2"][0]
+        rec = self.records[case]
+        folder = self.ctx.private_root / "matrix" / "b2" / case / "dual"
+        (folder / "handoff.md").unlink(missing_ok=True)
+
+        def abort(reason):
+            run._save_record(folder, dict(rec, status="ABORTED", reason=reason, revisions=[],
+                                          calls=rec["calls"] - 1, handoff_md=None, record_md=None))
+        abort("revise QUOTA_EXCEEDED")
+        self.batches["b2r"] = [case]
+        rerun = self.ctx.private_root / "matrix" / "b2r" / case / "dual"
+        rerun.mkdir(parents=True)
+        run._save_record(rerun, rec)
+        self.summary("b1")
+        self.summary("b2", calls_of={case: rec["calls"] - 1})
+        self.summary("b2r")
+        labels = ["b1", "b2", "b2r"]
+        out = run.score_study(self.ctx, "matrix", labels)
+        op = out["pass_line"]["operation"]
+        self.assertEqual(out["superseded"], [{"label": "b2", "case": case, "condition": "dual", "by": "b2r",
+                                              "reason": "revise QUOTA_EXCEEDED"}])
+        self.assertEqual((op["dual_status"]["runs"], op["dual_status"]["not_allowed"], op["dual_status"]["duplicate"]),
+                         (9, {}, []))
+        # the aborted run's calls still need their isolation entries: the count matches only with them
+        self.assertEqual((op["isolation"], op["pass"]), (True, True), op["isolation_detail"])
+        self.assertIn("대체된 기록", Path(out["sheet"]).read_text(encoding="utf-8"))
+        self.assertEqual(run._dual_records(self.ctx, labels, [case])[case]["status"], rec["status"])
+        # without the re-run the stop is scored as registered
+        _, op = self.score()
+        self.assertEqual((op["pass"], op["dual_status"]["not_allowed"]), (False, {case: "ABORTED"}))
+        # a stop of the pipeline itself is not replaced: not allowed and scored twice
+        abort("review TIMEOUT")
+        out = run.score_study(self.ctx, "matrix", labels)
+        op = out["pass_line"]["operation"]
+        self.assertEqual((out["superseded"], op["pass"], op["dual_status"]["duplicate"]), ([], False, [case]))
 
 
 if __name__ == "__main__":

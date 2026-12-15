@@ -8,13 +8,15 @@
     python3 tools/phase1/run.py carryover claude-write-delete --approved 1
     python3 tools/phase1/run.py pilot --approved 9                    load-100 with Dual, to the end
     python3 tools/phase1/run.py matrix --label b1 --cases load-100,upload-retry --approved 54
-    python3 tools/phase1/run.py handoff-check --labels b1,b2,b3,b4,b5 --approved 9
+    python3 tools/phase1/run.py matrix --label b3r --cases D03 --conditions dual --approved 9   one cell again
+    python3 tools/phase1/run.py handoff-check --labels b1,b2,b3,b3r,b4,b5 --approved 9
     python3 tools/phase1/run.py score pilot | score matrix --labels b1,b2    first verdicts, no call
 
 Records go to ~/tmps/ThinkMesh/phase1-private/ (outside Git). A record directory is never reused, nothing is retried,
-and a stop code (limit, auth, timeout, tool use, isolation) ends the batch at once. Real calls refuse
-while evaluation/phase1/plan.json is a draft. Review sheets for reading the first verdicts go to
-sessions/phase1-sheets/.
+and a stop code (limit, auth, timeout, tool use, isolation) ends the batch at once. A run stopped by the Provider's
+limit or login can be run again under a new label; scoring then uses the later record (scoring.superseded).
+Real calls refuse while evaluation/phase1/plan.json is a draft. Review sheets for reading the first verdicts
+go to sessions/phase1-sheets/.
 """
 import argparse
 import asyncio
@@ -330,14 +332,25 @@ async def carry_write_delete(ctx, approved, idle_s=execute.IDLE_S):
 
 # Handoff check ----------------------------------------------------------------------------------
 
-def _dual_records(ctx, labels, cases):
-    found = {}
+def _records(ctx, study, labels):
+    """Every record of the batches as (label, case, condition, record) in label order, and the ones a
+    later batch replaced (scoring.superseded)."""
+    found = []
     for label in labels:
-        for case in cases:
-            path = ctx.private_root / "matrix" / label / case / "dual" / "record.json"
-            if case not in found and path.is_file():
-                found[case] = json.loads(path.read_text(encoding="utf-8"))
-    return found
+        for path in sorted((ctx.private_root / study / label).glob("*/*/record.json")):
+            found.append((label, path.parent.parent.name, path.parent.name,
+                          json.loads(path.read_text(encoding="utf-8"))))
+    return found, scoring.superseded(found)
+
+
+def _dual_records(ctx, labels, cases):
+    """Each case's Dual record from the first label that holds one, past the records a re-run replaced."""
+    found, replaced = _records(ctx, "matrix", labels)
+    out = {}
+    for label, case, cond, rec in found:
+        if cond == "dual" and case in cases and case not in out and (label, case, cond) not in replaced:
+            out[case] = rec
+    return out
 
 
 async def run_handoff_check(ctx, labels, approved, cases=None):
@@ -438,11 +451,17 @@ def _line_summary(line, cover):
     return out + [""]
 
 
-def _sheet(study, labels, scored, tot, line, cover):
+def _sheet(study, labels, scored, tot, line, cover, replaced=()):
     out = [f"# Phase 1 {study} 자동 사전 판정 ({', '.join(labels)})", "",
            "핵심어·위치 규칙으로 낸 첫 판정이다. 근거 칸의 항목을 기록(record.md·handoff.md)에서 읽고 확정한다. "
            "O 맞음, X 아님, - 해당 없음. `@r1`은 첫 검증 직후의 수정본(호출 수도 그 시점까지)이다.", ""]
     out += _line_summary(line, cover)
+    if replaced:
+        out += ["## 대체된 기록", "",
+                "Provider 한도·인증 오류로 중단(ABORTED)된 실행은 같은 사례·조건을 뒤 묶음에서 다시 실행했으면 "
+                "채점에서 뺀다(2026-12-15 사용자 결정). 그 호출은 격리 판정에 그대로 센다.", ""]
+        out += [f"- {r['label']} {r['case']}/{r['condition']} · {r['reason']} · 대체: {r['by']}" for r in replaced]
+        out.append("")
     for cond, rows in scored.items():
         out += [f"## {cond}", ""]
         for r in rows:
@@ -481,20 +500,22 @@ def _summaries(ctx, study, labels):
 def score_study(ctx, study, labels):
     """First verdicts over the batches' records. Every verdict is withheld while a planned record is
     missing, while a batch's isolation log does not cover its calls, and whenever a batch ran with other
-    case files or another plan than the ones scoring now."""
+    case files or another plan than the ones scoring now. A run a later batch replaced
+    (scoring.superseded) is not scored; its calls still count for isolation."""
     plan_json = evalset.load_plan()
     scored, record_calls = {}, {label: {} for label in labels}
-    for label in labels:
-        for path in sorted((ctx.private_root / study / label).glob("*/*/record.json")):
-            case, cond = path.parent.parent.name, path.parent.name
-            rec = json.loads(path.read_text(encoding="utf-8"))
-            record_calls[label][f"{case}-{cond}"] = rec.get("calls") or 0
-            gold, bundle = evalset.load_gold(case, plan_json), evalset.load_bundle(case, plan_json)
-            views = [(cond, rec)] + ([(f"{cond}@r1", scoring.r1_view(rec))] if cond in R1_OF else [])
-            for name, view in views:
-                row = scoring.score_run(view, gold, bundle, evalset.kind_of(case, plan_json))
-                row["label"] = label
-                scored.setdefault(name, []).append(row)
+    found, replaced = _records(ctx, study, labels)
+    for label, case, cond, rec in found:
+        record_calls[label][f"{case}-{cond}"] = rec.get("calls") or 0
+        if (label, case, cond) in replaced:
+            continue
+        gold, bundle = evalset.load_gold(case, plan_json), evalset.load_bundle(case, plan_json)
+        views = [(cond, rec)] + ([(f"{cond}@r1", scoring.r1_view(rec))] if cond in R1_OF else [])
+        for name, view in views:
+            row = scoring.score_run(view, gold, bundle, evalset.kind_of(case, plan_json))
+            row["label"] = label
+            scored.setdefault(name, []).append(row)
+    superseded = [{"label": label, "case": case, "condition": cond, **v} for (label, case, cond), v in replaced.items()]
     if not scored:
         return {"refused": f"no records under {study}/{','.join(labels)}"}
     tot = scoring.totals(scored)
@@ -517,14 +538,14 @@ def score_study(ctx, study, labels):
     scoring.withhold_all(line, changed)
     name = f"{study}-{'-'.join(labels)}"
     out = {"study": study, "labels": labels, "data": now, "data_changed": changed, "coverage": cover,
-           "totals": tot, "pass_line": line, "runs": scored}
+           "superseded": superseded, "totals": tot, "pass_line": line, "runs": scored}
     _write(ctx.private_root / study / f"score-{'-'.join(labels)}.json", out)
     sheets = ctx.sessions / "phase1-sheets"
     sheets.mkdir(parents=True, exist_ok=True)
-    (sheets / f"{name}.md").write_text(_sheet(study, labels, scored, tot, line, cover), encoding="utf-8")
+    (sheets / f"{name}.md").write_text(_sheet(study, labels, scored, tot, line, cover, superseded), encoding="utf-8")
     return {"study": study, "labels": labels, "interim": not cover["complete"] or bool(changed),
-            "data_changed": changed, "coverage": cover, "totals": tot, "pass_line": line,
-            "sheet": str(sheets / f"{name}.md")}
+            "data_changed": changed, "coverage": cover, "superseded": superseded, "totals": tot,
+            "pass_line": line, "sheet": str(sheets / f"{name}.md")}
 
 
 # Call ceilings ----------------------------------------------------------------------------------
